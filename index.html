@@ -4034,7 +4034,11 @@
 
   async function cvSyncProfile(authUser) {
     if (!authUser || !sb) return;
-    const { data: prof } = await sb.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+    const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,major,role,is_verified,bio,university,feed_score,referral_count,banned_at').eq('id', authUser.id).maybeSingle();
+    if (profErr) {
+      console.error('Supabase profile sync error:', profErr);
+      toast('Profile sync error: ' + profErr.message);
+    }
     if (prof && prof.banned_at) {
       await sb.auth.signOut();
       state.user = null; saveState(); renderAll();
