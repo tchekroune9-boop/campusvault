@@ -226,7 +226,7 @@
   [data-theme="dark"] .countdown-card { background: #2D181E; color: #F5F2EB; }
   .days-big { font-size: clamp(28px, 3vw, 36px); font-weight: 950; color: var(--coral); line-height: 1; }
 
-  .quick-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .quick-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
   .qt-tile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--border); box-shadow: var(--shadow-sm); text-align: start; }
   .qt-icon { width: 38px; height: 38px; border-radius: 11px; border: 1.5px solid #1A1816; display: grid; place-items: center; color: #fff; flex-shrink: 0; font-weight: 900; }
 
@@ -348,13 +348,36 @@
     .sidebar { display: none; }
     .mob-brand { display: inline-flex; }
     .content { padding: 6px 14px 128px; }
-    .feature-strip, .home-split, .feed-split, .grid-3, .quick-row, .settings-split { grid-template-columns: 1fr; }
+    .feature-strip, .home-split, .feed-split, .grid-3, .settings-split { grid-template-columns: 1fr; }
+    .quick-row { grid-template-columns: repeat(2, 1fr); }
     .dm-shell { grid-template-columns: 1fr; }
     .dm-list.mobile-hide, .dm-chat.mobile-hide { display: none; }
     .mobile-nav { display: grid; }
     .fab { display: grid; }
   }
+  /* Prevent grid children from blowing past mobile screen width */
+  .grid-2 > *, .grid-3 > *, .quick-row > *, .home-split > *, .feed-split > *, .settings-split > *, .feature-strip > * { min-width: 0; }
+  .card, .card-flat, .vault-row, .hero-cobalt, .qt-tile, .post-body { overflow-wrap: break-word; word-wrap: break-word; }
+
   @media (max-width: 640px) {
+    .content { padding: 6px 10px 128px; }
+    .topbar { padding: 8px 10px; gap: 6px; }
+    .topbar-right { gap: 5px; flex-shrink: 0; }
+    .topbar .btn, .topbar-right .btn { padding: 6px 9px; font-size: 11.5px; }
+    .mob-brand { font-size: 14px; gap: 5px; min-width: 0; }
+    .card, .hero-cobalt, .countdown-card { padding: 13px; }
+    .vault-row { padding: 10px 11px; gap: 8px; flex-wrap: wrap; }
+    .vault-row-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; font-size: 13px; }
+    .qt-tile { padding: 10px 10px; gap: 8px; align-items: flex-start; }
+    .qt-tile .qt-icon { width: 32px; height: 32px; font-size: 15px; flex-shrink: 0; }
+    .qt-tile > div { min-width: 0; }
+    .qt-tile > div > div:first-child { font-size: 12.5px; line-height: 1.25; }
+    .qt-tile .subtle { font-size: 10.5px; line-height: 1.25; }
+    .mobile-nav { padding: 4px 2px; }
+    .mobile-nav button { font-size: 10px; padding: 2px 1px; }
+    .sticker { white-space: normal; line-height: 1.25; }
+    .modal { padding: 16px; max-width: calc(100vw - 20px); }
+
     .grid-2 { grid-template-columns: 1fr; }
     .hide-sm { display: none; }
     .search-pill { display: none; }
@@ -602,179 +625,84 @@
     }
   };
 
-  const DEFAULT_STORIES = [
-    { id: 's1', name: 'Yasmine', init: 'YB', major: 'ST', time: '14m', text: 'Analyse 1 cramming session! Drop your questions below.', sticker: 'ST · Amphi A', audience: 'All L1 Campus', allowReplies: true, bg: 'linear-gradient(135deg,#2563EB,#1E3A8A)', seen: false },
-    { id: 's2', name: 'Rami', init: 'RK', major: 'INFO', time: '28m', text: 'Pointers click fast once you draw boxes & arrows on paper.', sticker: 'Library Table 4', audience: 'All L1 Campus', allowReplies: true, bg: 'linear-gradient(135deg,#D97706,#92400E)', seen: false },
-    { id: 's3', name: 'Lina', init: 'LS', major: 'SNV', time: '1h', text: 'Library 2nd floor is quiet for Biologie Cellulaire revision.', sticker: 'Exam Prep Mode', audience: 'SNV Major Only', allowReplies: true, bg: 'linear-gradient(135deg,#16A34A,#14532D)', seen: false },
-    { id: 's4', name: 'Meriem', init: 'MM', major: 'MED', time: '2h', text: '120 Anatomie QCMs cleared today. Keep the streak!', sticker: 'Exam Prep Mode', audience: 'All L1 Campus', allowReplies: true, bg: 'linear-gradient(135deg,#E11D48,#881337)', seen: false },
-    { id: 's5', name: 'Club Tech', init: 'CT', major: 'ST', time: '3h', text: 'Free Git & C workshop Thursday 14:00 — open to all L1!', sticker: 'Need Study Buddy', audience: 'All L1 Campus', allowReplies: true, bg: 'linear-gradient(135deg,#7C3AED,#4C1D95)', seen: false }
-  ];
+  const DEFAULT_STORIES = [];
 
   const DEFAULT_RESOURCES = [
-    { id: 'r1', major: 'ST', sem: 1, modId: 'st-ana1', type: 'EXAM', examType: 'EMD', title: 'Final Exam — Analyse 1 (Session 1)', year: 2025, hasCorrection: true, rating: 4.9, author: 'Amina B.', desc: 'Sequences, limits, and Rolle theorem proofs with full solution PDF.' },
-    { id: 'r2', major: 'ST', sem: 1, modId: 'st-ana1', type: 'EXAM', examType: 'Resit', title: 'Resit Exam — Analyse 1 (Rattrapage)', year: 2024, hasCorrection: true, rating: 4.8, author: 'Karim M.', desc: 'Catch-up exam focusing on continuity and derivatives.' },
-    { id: 'r3', major: 'ST', sem: 1, modId: 'st-ana1', type: 'TD', title: 'TD Series 2 — Real Sequences', year: 2025, hasCorrection: true, rating: 4.7, author: 'Nabil T.', desc: '10 convergence & monotonicity exercises with hints.' },
-    { id: 'r4', major: 'ST', sem: 1, modId: 'st-ana1', type: 'COURS', title: 'Chapter 1–3 Revision Summary Sheet', year: 2026, hasCorrection: false, rating: 4.9, author: 'Yasmine B.', desc: 'Compact handwritten-style sheet of theorems and key limits.' },
-    { id: 'r5', major: 'ST', sem: 1, modId: 'st-phy1', type: 'TD', title: 'TD Series 3 — Kinematics & Dynamics', year: 2025, hasCorrection: true, rating: 4.8, author: 'Yasmine B.', desc: 'Polar and cylindrical coordinate problems.' },
-    { id: 'r6', major: 'ST', sem: 1, modId: 'st-phy1', type: 'TP', title: 'TP Guide 1 — Measurements & Errors', year: 2025, hasCorrection: false, rating: 4.6, author: 'Omar H.', desc: 'Uncertainty calculation sheet and lab report format.' },
-    { id: 'r7', major: 'ST', sem: 1, modId: 'st-chi1', type: 'SUMMARY', title: 'Atomic Structure & Orbitals Cheatsheet', year: 2026, hasCorrection: false, rating: 4.9, author: 'Nour M.', desc: 'Quantum numbers, VSEPR, and hybridization on 3 pages.' },
-    { id: 'r8', major: 'SM', sem: 1, modId: 'sm-phy1', type: 'EXAM', examType: 'Exam', title: 'Mechanics Final Exam + Marking Key', year: 2025, hasCorrection: true, rating: 4.8, author: 'Amine S.', desc: 'Point particle mechanics with grading rubric.' },
-    { id: 'r9', major: 'SNV', sem: 1, modId: 'snv-bio1', type: 'COURS', title: 'Plasma Membrane & Transport Notes', year: 2026, hasCorrection: false, rating: 4.9, author: 'Lina S.', desc: 'Annotated diagrams and key cytology terms.' },
-    { id: 'r10', major: 'INFO', sem: 1, modId: 'inf-asd1', type: 'EXAM', examType: 'EMD', title: 'Algorithmique 1 — Loops & Arrays Exam', year: 2025, hasCorrection: true, rating: 4.8, author: 'Rami K.', desc: 'Paper trace tables and C translation solutions.' },
-    { id: 'r11', major: 'MED', sem: 1, modId: 'med-ana1', type: 'EXAM', examType: 'Exam', title: '120 QCMs — Upper Limb Osteology', year: 2025, hasCorrection: true, rating: 4.9, author: 'Meriem M.', desc: 'High-frequency exam QCM bank with answer key.' }
+    { id: 'r1', major: 'ST', sem: 1, modId: 'st-ana1', type: 'EXAM', examType: 'EMD', title: 'Final Exam — Analyse 1 (Session 1)', year: 2025, hasCorrection: true, rating: 4.9, author: 'CampusVault Vault', desc: 'Sequences, limits, and Rolle theorem proofs with full solution PDF.' },
+    { id: 'r2', major: 'ST', sem: 1, modId: 'st-ana1', type: 'EXAM', examType: 'Resit', title: 'Resit Exam — Analyse 1 (Rattrapage)', year: 2024, hasCorrection: true, rating: 4.8, author: 'CampusVault Vault', desc: 'Catch-up exam focusing on continuity and derivatives.' },
+    { id: 'r3', major: 'ST', sem: 1, modId: 'st-ana1', type: 'TD', title: 'TD Series 2 — Real Sequences', year: 2025, hasCorrection: true, rating: 4.7, author: 'CampusVault Vault', desc: '10 convergence & monotonicity exercises with hints.' },
+    { id: 'r4', major: 'ST', sem: 1, modId: 'st-ana1', type: 'COURS', title: 'Chapter 1–3 Revision Summary Sheet', year: 2026, hasCorrection: false, rating: 4.9, author: 'CampusVault Vault', desc: 'Compact revision sheet of theorems and key limits.' },
+    { id: 'r5', major: 'ST', sem: 1, modId: 'st-phy1', type: 'TD', title: 'TD Series 3 — Kinematics & Dynamics', year: 2025, hasCorrection: true, rating: 4.8, author: 'CampusVault Vault', desc: 'Polar and cylindrical coordinate problems.' },
+    { id: 'r6', major: 'ST', sem: 1, modId: 'st-phy1', type: 'TP', title: 'TP Guide 1 — Measurements & Errors', year: 2025, hasCorrection: false, rating: 4.6, author: 'CampusVault Vault', desc: 'Uncertainty calculation sheet and lab report format.' },
+    { id: 'r7', major: 'ST', sem: 1, modId: 'st-chi1', type: 'SUMMARY', title: 'Atomic Structure & Orbitals Cheatsheet', year: 2026, hasCorrection: false, rating: 4.9, author: 'CampusVault Vault', desc: 'Quantum numbers, VSEPR, and hybridization on 3 pages.' },
+    { id: 'r8', major: 'SM', sem: 1, modId: 'sm-phy1', type: 'EXAM', examType: 'Exam', title: 'Mechanics Final Exam + Marking Key', year: 2025, hasCorrection: true, rating: 4.8, author: 'CampusVault Vault', desc: 'Point particle mechanics with grading rubric.' },
+    { id: 'r9', major: 'SNV', sem: 1, modId: 'snv-bio1', type: 'COURS', title: 'Plasma Membrane & Transport Notes', year: 2026, hasCorrection: false, rating: 4.9, author: 'CampusVault Vault', desc: 'Annotated diagrams and key cytology terms.' },
+    { id: 'r10', major: 'INFO', sem: 1, modId: 'inf-asd1', type: 'EXAM', examType: 'EMD', title: 'Algorithmique 1 — Loops & Arrays Exam', year: 2025, hasCorrection: true, rating: 4.8, author: 'CampusVault Vault', desc: 'Paper trace tables and C translation solutions.' },
+    { id: 'r11', major: 'MED', sem: 1, modId: 'med-ana1', type: 'EXAM', examType: 'Exam', title: '120 QCMs — Upper Limb Osteology', year: 2025, hasCorrection: true, rating: 4.9, author: 'CampusVault Vault', desc: 'High-frequency exam QCM bank with answer key.' }
   ];
 
-  const DEFAULT_POSTS = [
-    {
-      id: 'p1', author: 'Yasmine B.', handle: '@yasmine_st', major: 'ST', anon: false, cat: 'resource', time: '12m ago · Central Library',
-      text: 'Just uploaded the solved TD 3 for Physique 1 and the Analyse 1 summary sheet! Check question 4 before tomorrow’s session.',
-      photoCaption: 'Analyse 1 Notes + Coffee · Central Library',
-      reactions: { '❤️': 52, '🔥': 21, '💡': 11 }, myReaction: null, reposts: 9, reposted: false,
-      comments: [{ id: 'cm1', author: 'Karim M.', major: 'ST', text: 'Question 4 saved my life today thank you!', replies: [{ author: 'Yasmine B.', text: 'Anytime! Good luck in TD.' }] }]
-    },
-    {
-      id: 'p2', author: 'Karim M.', handle: '@karim_sm', major: 'SM', anon: false, cat: 'poll', time: '42m ago',
-      text: 'Be honest: which L1 module is cooking you the hardest this semester?',
-      poll: [{ id: 'o1', label: 'Analyse 1', votes: 143 }, { id: 'o2', label: 'Physique 1', votes: 87 }, { id: 'o3', label: 'Chimie 1', votes: 53 }, { id: 'o4', label: 'Algorithmique', votes: 29 }],
-      pickedPoll: null, reactions: { '❤️': 18, '🔥': 6, '💡': 0 }, myReaction: null, reposts: 4, reposted: false, comments: []
-    },
-    {
-      id: 'p3', author: 'Anonymous Student', handle: '', major: 'MED', anon: true, cat: 'question', time: '1h ago',
-      text: 'Hot take: studying at 2 AM in silence hits 10x harder than sitting in an overcrowded library.',
-      reactions: { '❤️': 91, '🔥': 34, '💡': 4 }, myReaction: null, reposts: 21, reposted: false,
-      comments: [{ id: 'cm2', author: 'Lina S.', major: 'SNV', text: 'Until you wake up at 11 AM and miss TD 😭', replies: [] }]
-    },
-    {
-      id: 'p4', author: 'CampusVault Team', handle: '@campusvault', major: 'ST', anon: false, cat: 'announcement', time: 'Today',
-      text: 'L1 exams for ST, SM, SNV, Informatique, and Médecine are now organized directly inside each Major → Module page. L2 & L3 launch next!',
-      reactions: { '❤️': 44, '🔥': 12, '💡': 19 }, myReaction: null, reposts: 15, reposted: false, comments: []
-    }
-  ];
+  const DEFAULT_POSTS = [];
 
-  const DEFAULT_QA = [
-    {
-      id: 'q1', major: 'ST', modId: 'st-ana1', sem: 1, author: 'Nabil T.', anon: false, votes: 22, voted: false, time: '3h ago',
-      title: 'When do we use Rolle’s theorem vs Mean Value Theorem (TAF)?',
-      body: 'I always mix up which one to apply when proving an equation has a unique root in [a, b]. Any quick rule?',
-      answers: [
-        { id: 'a1', author: 'Amina B.', major: 'ST', votes: 18, accepted: true, text: 'Use TVI + strict monotonicity for existence/uniqueness of a root. Use Rolle between two known roots to prove the derivative vanishes.' },
-        { id: 'a2', author: 'Rami K.', major: 'INFO', votes: 5, accepted: false, text: 'Think of TAF as tilted Rolle! If f(a) ≠ f(b), use TAF.' }
-      ]
-    },
-    {
-      id: 'q2', major: 'INFO', modId: 'inf-asd1', sem: 1, author: 'Anonymous Student', anon: true, votes: 11, voted: false, time: '5h ago',
-      title: 'Difference between passing by value and by reference (VAR)?',
-      body: 'In trace tables, why does my variable reset after the procedure finishes?',
-      answers: [
-        { id: 'a3', author: 'Sami B.', major: 'INFO', votes: 9, accepted: true, text: 'By value sends a copy. By reference (VAR) passes the real address so the caller variable updates.' }
-      ]
-    }
-  ];
+  const DEFAULT_QA = [];
 
   const DEFAULT_COMMUNITIES = [
-    { id: 'co1', name: 'L1 ST — Group C1', type: 'Class Group', major: 'ST', members: 64, joined: true, desc: 'Daily TD reminders, amphi notes, and group revision for Section C1.' },
-    { id: 'co2', name: 'C & Algorithms Lab', type: 'Subject', major: 'INFO', members: 189, joined: true, desc: 'Debug C code, trace tables, and share TP lab solutions together.' },
-    { id: 'co3', name: 'Médecine QCM Grind', type: 'Study Group', major: 'MED', members: 312, joined: false, desc: 'Daily 20 QCM challenges covering Anatomie, Cytologie, and Biochimie.' },
-    { id: 'co4', name: 'SNV Bio Sketches', type: 'Interest', major: 'SNV', members: 97, joined: false, desc: 'Share labeled hand-drawn cell and histology diagrams.' }
+    { id: 'co1', name: 'L1 ST Community', type: 'Class Group', major: 'ST', members: 0, joined: false, desc: 'Daily TD reminders, amphi notes, and group revision for L1 ST.' },
+    { id: 'co2', name: 'L1 Informatique Lab', type: 'Subject', major: 'INFO', members: 0, joined: false, desc: 'Debug C code, trace tables, and share TP lab solutions together.' },
+    { id: 'co3', name: 'L1 Médecine Study Hub', type: 'Study Group', major: 'MED', members: 0, joined: false, desc: 'Share QCMs covering Anatomie, Cytologie, and Biochimie.' },
+    { id: 'co4', name: 'L1 SNV Community', type: 'Interest', major: 'SNV', members: 0, joined: false, desc: 'Share cell diagrams, notes, and revision sheets.' }
   ];
 
-  const DEFAULT_DMS = [
-    { id: 'd1', name: 'Yasmine B.', major: 'ST', isGroup: false, request: false, archived: false, muted: false, online: true, unread: 1, msgs: [
-      { id: 'm1', from: 'them', text: 'Hey! Did you grab the corrected Physique 1 TD 3 from the module page?', time: '14:12', seen: true, react: '👍' },
-      { id: 'm2', from: 'me', text: 'Yes just saw it! Checking question 4 now.', time: '14:15', seen: true, replyTo: 'Hey! Did you grab the corrected Physique 1 TD 3...' },
-      { id: 'm1p', from: 'them', text: 'Here is my quick whiteboard snapshot from Amphi A — view once!', time: '14:20', seen: true, mediaType: 'photo', viewMode: 'once', viewsLeft: 1, maxViews: 1, imgData: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="%23FAF7F0"/><rect x="24" y="24" width="592" height="352" rx="18" fill="%23EFF6FF" stroke="%231A1816" stroke-width="5"/><text x="56" y="100" font-family="system-ui,sans-serif" font-size="30" font-weight="900" fill="%231A1816">Amphi A — Analyse 1 Notes</text><text x="56" y="160" font-family="system-ui,sans-serif" font-size="22" font-weight="700" fill="%232563EB">1) Rolle: f(a) = f(b) → f′(c) = 0</text><text x="56" y="210" font-family="system-ui,sans-serif" font-size="22" font-weight="700" fill="%232563EB">2) TAF: f(b) - f(a) = f′(c)(b - a)</text><text x="56" y="275" font-family="system-ui,sans-serif" font-size="18" font-weight="600" fill="%2357534E">Quick study tip: check continuity on [a,b] first!</text></svg>' },
-      { id: 'm1pdf', from: 'them', text: 'And here is the summary PDF (Save-only):', time: '14:22', seen: true, mediaType: 'pdf', pdfName: 'Analyse1_Integrals_Summary.pdf', pdfSize: '2.4 MB · 6 pages', resId: 'r4' }
-    ]},
-    { id: 'd2', name: 'L1 ST Study Squad', major: 'ST', isGroup: true, members: ['Yasmine B.', 'Nabil T.', 'Rami K.'], admins: ['Yasmine B.'], request: false, archived: false, muted: false, online: true, unread: 2, msgs: [
-      { id: 'm3', from: 'them', text: 'Who is heading to Central Library at 2 PM?', time: '12:40', seen: true }
-    ]},
-    { id: 'd3', name: 'Karim M.', major: 'SM', isGroup: false, request: true, archived: false, muted: false, online: false, unread: 1, msgs: [
-      { id: 'm4', from: 'them', text: 'Hi! Could you share your Analyse 1 chapter 2 summary sheet?', time: 'Yesterday', seen: false }
-    ]}
-  ];
+  const DEFAULT_DMS = [];
 
-  const DEFAULT_NOTIFS = [
-    { id: 'n1', cat: 'social', read: false, text: '<strong>Yasmine B.</strong> reacted 🔥 to your comment.', time: '12m ago' },
-    { id: 'n2', cat: 'social', read: false, kind: 'follow_req', actor: 'Amine S. (SM)', text: '<strong>Amine S.</strong> sent you a follow request.', time: '1h ago', handled: false },
-    { id: 'n3', cat: 'system', read: false, kind: 'appeal', text: '<strong>Moderation Notice:</strong> A duplicate upload was hidden. You can appeal this decision.', time: '3h ago' },
-    { id: 'n4', cat: 'academic', read: true, text: '<strong>Amina B.</strong> answered your Analyse 1 Q&A question.', time: 'Yesterday' }
-  ];
+  const DEFAULT_NOTIFS = [];
 
   const DEFAULT_STATE = {
-    lang: 'en', theme: 'light', view: 'home', major: 'ST', detailMajor: 'ST', detailMod: 'st-ana1',
+    lang: 'en', theme: 'light', view: 'home', major: 'ST', majorChosen: false, founderUpdates: [], detailMajor: 'ST', detailMod: 'st-ana1',
     modTab: 'courses', sem: 1, examYearFilter: 'All', examTypeFilter: 'All', vaultType: 'ALL',
     feedTab: 'for_you', qaFilter: 'all', commTab: 'all', activeComm: null,
-    dmTab: 'chats', activeDm: 'd1', notifTab: 'all', settingsTab: 'account', profileTab: 'posts',
+    dmTab: 'chats', activeDm: null, notifTab: 'all', settingsTab: 'account', profileTab: 'posts',
     user: null,
     aiConfig: { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '', connected: false },
-    siteSocials: { instagram: 'https://instagram.com/', twitter: 'https://x.com/', youtube: 'https://youtube.com/', gmail: 'moderator@campusvault.app' },
+    siteSocials: { instagram: 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D', twitter: 'https://x.com/', youtube: 'https://youtube.com/', gmail: 'moderator@campusvault.app' },
     siteDraft: { name: 'CampusVault', tagline: 'Your L1 university hub, built for real exams.', accent: '#2563EB', template: 'tactile', publishedAt: '' },
-    partnerAds: [
-      { id: 'ad1', title: 'StudyPrint DZ', text: 'Print your L1 Cours & TD packs delivered to campus.', url: 'https://example.com', tag: 'Partner Ad' },
-      { id: 'ad2', title: 'AlgoLab Practice', text: 'Free C & Algorithms drills built for first-year students.', url: 'https://example.com', tag: 'Sponsored' }
-    ],
+    partnerAds: [],
     adRequests: [],
     globalAnnouncement: '',
-    bannedUsers: ['Spam Account #42'],
-    banDetails: [
-      { user: 'Spam Account #42', reason: 'Repeated spam links in ST Feed', date: 'Yesterday', by: 'Founder' }
-    ],
+    bannedUsers: [],
+    banDetails: [],
     mutedUsers: [],
-    promotedAdmins: ['Yasmine B.'],
-    verifiedUsers: {
-      'Yasmine B.': 'Verified Student',
-      'Prof. Mansouri': 'Verified Teacher'
-    },
-    reportsQueue: [
-      { id: 'REP-12', target: 'Post: Duplicate Analyse 1 link', reporter: 'Rami K.', reason: 'Spam', status: 'Open' },
-      { id: 'REP-13', target: 'File: Chimie1_Old.pdf', reporter: 'Lina S.', reason: 'Broken / Wrong File', status: 'Open' }
-    ],
-    auditLog: [
-      { time: 'Today 14:02', actor: 'Founder', action: 'Promoted Yasmine B. to Admin (ST)' },
-      { time: 'Yesterday', actor: 'Founder', action: 'Banned Spam Account #42 (Spam)' }
-    ],
-    profile: { name: 'Adam K.', handle: '@adam_l1', univ: 'Université de Béjaïa', bio: 'L1 ST student sharing clean notes & surviving Analyse 1.', isPrivate: false, allowMsgs: 'everyone', showOnline: true, blocked: ['Spam Account #42'], bannerImg: '', bannerMoving: false, avatarImg: '', theme: 'classic', unlockedThemes: ['classic'], followersCount: 48, reqSent: false },
-    ticketTab: 'all', activeTicket: 'TCK-204',
-    tickets: [
-      { id: 'TCK-204', cat: 'Vault & Files', prio: 'Normal', status: 'In Progress', subject: 'Missing Physics 1 TD3 Answer Key PDF', updated: '4m ago by Admin Sara', msgs: [
-        { from: 'me', text: 'Hi Admin! The Physics 1 TD3 answer key PDF in the ST Vault gives a 404 when I try to open it.', time: '15:10' },
-        { from: 'admin', text: 'Hey! Thanks for flagging that. I re-uploaded the verified PDF and linked it to ST · Physics 1.', time: '15:14' }
-      ]},
-      { id: 'TCK-198', cat: 'Account', prio: 'Normal', status: 'Open', subject: 'Switch Major Lane from SM to ST', updated: 'Opened yesterday', msgs: [
-        { from: 'me', text: 'I accidentally registered as SM instead of ST — can you update my lane?', time: 'Yesterday' }
-      ]},
-      { id: 'TCK-172', cat: 'Moderation', prio: 'Low', status: 'Resolved', subject: 'Report duplicate post in Campus Feed', updated: 'Closed 3d ago', msgs: [
-        { from: 'me', text: 'Spotted a duplicate post spamming the Analyse 1 tag.', time: '3d ago' },
-        { from: 'admin', text: 'Removed the duplicate post and notified the author. Thanks!', time: '3d ago' }
-      ]}
-    ],
+    promotedAdmins: [],
+    verifiedUsers: {},
+    reportsQueue: [],
+    auditLog: [],
+    minutesSpent: 0,
+    profile: { name: 'Student', handle: '@student', univ: 'Université de Béjaïa', bio: 'L1 student on CampusVault.', isPrivate: false, allowMsgs: 'everyone', showOnline: true, blocked: [], bannerImg: '', bannerMoving: false, avatarImg: '', theme: 'classic', unlockedThemes: ['classic'], followersCount: 0, reqSent: false },
+    ticketTab: 'all', activeTicket: null,
+    tickets: [],
     viewProfileAsGuest: false,
-    checked: { 'st-ana1:0': true, 'st-ana1:1': true, 'st-ana1:2': true, 'st-alg1:0': true },
-    notes: {}, savedRes: ['r1', 'r4'], savedPosts: [], following: ['Yasmine B.'],
-    collections: [
-      { id: 'col1', name: 'Jan Exam Prep', privacy: 'Private', items: ['r1', 'r2', 'r4'] },
-      { id: 'col2', name: 'Physique 1 Labs', privacy: 'Private', items: ['r5', 'r6'] }
-    ],
-    grades: { 'st-ana1': { td: 14, exam: 13.5 }, 'st-alg1': { td: 15, exam: 12 } },
+    checked: {},
+    notes: {}, savedRes: [], savedPosts: [], following: [],
+    collections: [{ id: 'col1', name: 'Exam Prep', privacy: 'Private', items: [] }],
+    grades: {},
     resources: DEFAULT_RESOURCES, posts: DEFAULT_POSTS, qa: DEFAULT_QA, communities: DEFAULT_COMMUNITIES, stories: DEFAULT_STORIES,
     dms: DEFAULT_DMS, notifs: DEFAULT_NOTIFS,
-    todos: [{ id: 't1', text: 'Revise Analyse 1 Midterm proofs', done: false }, { id: 't2', text: 'Solve TD Series 3 Physique', done: true }],
+    todos: [],
     scratch: '',
     nextExam: { modId: 'st-ana1', title: 'Analyse 1 Midterm', date: new Date(Date.now() + 14*86400000).toISOString().slice(0,10), room: 'Amphi A · 09:00 AM' },
     referrals: 3,
     verifyStatus: 'none',
     verifyQueue: [],
-    bioLinks: [{ platform: 'instagram', label: '@adam_l1', url: 'https://instagram.com/adam_l1' }],
+    bioLinks: [],
     studyStatus: { text: '📚 Revising Analyse 1 · Table 4', expiresAt: Date.now() + 2*3600000 },
-    recentMods: ['st-ana1', 'st-phy1']
+    recentMods: []
   };
 
   let state = loadState();
   function loadState() {
-    try { const r = localStorage.getItem('campusvault_v3'); return r ? { ...structuredClone(DEFAULT_STATE), ...JSON.parse(r) } : structuredClone(DEFAULT_STATE); }
+    try { const r = localStorage.getItem('campusvault_v5'); return r ? { ...structuredClone(DEFAULT_STATE), ...JSON.parse(r) } : structuredClone(DEFAULT_STATE); }
     catch { return structuredClone(DEFAULT_STATE); }
   }
-  const saveState = () => { try { localStorage.setItem('campusvault_v3', JSON.stringify(state)); } catch {} };
+  const saveState = () => { try { localStorage.setItem('campusvault_v5', JSON.stringify(state)); } catch {} };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
   const mj = (c = state.major) => MAJORS[c] || MAJORS.ST;
   const findMod = id => { for (const m of Object.values(MAJORS)) { const f = m.modules.find(x => x.id === id); if (f) return { mod: f, major: m }; } return { mod: MAJORS.ST.modules[0], major: MAJORS.ST }; };
@@ -889,13 +817,46 @@
     }
   }
 
+  let _previewThemeId = null;
+  function getThemeProgress(tid) {
+    const refs = Number(state.referrals || 0);
+    const mins = Number(state.minutesSpent || 0);
+    const fols = Number(state.profile?.followersCount || 0);
+    if (tid === 'classic') return { done: true, pct: 100, text: '1 / 1 (Default)' };
+    if (tid === 'hollow') return { done: refs >= 5, pct: Math.min(100, Math.round((refs / 5) * 100)), text: `${refs} / 5 invites` };
+    if (tid === 'anime') return { done: mins >= 60, pct: Math.min(100, Math.round((mins / 60) * 100)), text: `${mins} / 60 min on site` };
+    if (tid === 'tomjerry') return { done: fols >= 1000, pct: Math.min(100, Math.round((fols / 1000) * 100)), text: `${fols} / 1,000 followers` };
+    if (tid === 'midnight') return { done: mins >= 30, pct: Math.min(100, Math.round((mins / 30) * 100)), text: `${mins} / 30 min on site` };
+    if (tid === 'emerald') return { done: refs >= 10, pct: Math.min(100, Math.round((refs / 10) * 100)), text: `${refs} / 10 invites` };
+    return { done: false, pct: 0, text: '0 / 1' };
+  }
   function applyTheme() {
     const m = mj();
     document.documentElement.lang = state.lang;
     document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.setAttribute('data-theme', state.theme);
-    document.documentElement.style.setProperty('--accent', m.color);
-    document.documentElement.style.setProperty('--accent-soft', state.theme === 'dark' ? m.color + '29' : m.soft);
+    const activeId = _previewThemeId || state.profile?.theme || 'classic';
+    const root = document.documentElement.style;
+    if (activeId === 'hollow') {
+      root.setProperty('--accent', '#3B82F6'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#1E3A8A55' : '#DBEAFE');
+      root.setProperty('--bg', state.theme === 'dark' ? '#020617' : '#EFF6FF'); root.setProperty('--surface', state.theme === 'dark' ? '#0F172A' : '#FFFFFF');
+    } else if (activeId === 'anime') {
+      root.setProperty('--accent', '#E11D48'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#BE123C44' : '#FFE4E6');
+      root.setProperty('--bg', state.theme === 'dark' ? '#1C0D14' : '#FFF1F2'); root.setProperty('--surface', state.theme === 'dark' ? '#2A131E' : '#FFFFFF');
+    } else if (activeId === 'tomjerry') {
+      root.setProperty('--accent', '#D97706'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#B4530944' : '#FEF3C7');
+      root.setProperty('--bg', state.theme === 'dark' ? '#1B1608' : '#FEFCE8'); root.setProperty('--surface', state.theme === 'dark' ? '#27200C' : '#FFFFFF');
+    } else if (activeId === 'midnight') {
+      root.setProperty('--accent', '#0EA5E9'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#0369A144' : '#E0F2FE');
+      root.setProperty('--bg', '#09090B'); root.setProperty('--surface', '#18181B');
+    } else if (activeId === 'emerald') {
+      root.setProperty('--accent', '#059669'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#04785744' : '#D1FAE5');
+      root.setProperty('--bg', state.theme === 'dark' ? '#041A13' : '#ECFDF5'); root.setProperty('--surface', state.theme === 'dark' ? '#062C20' : '#FFFFFF');
+    } else {
+      root.removeProperty('--bg'); root.removeProperty('--surface');
+      root.setProperty('--accent', m.color);
+      root.setProperty('--accent-soft', state.theme === 'dark' ? m.color + '29' : m.soft);
+    }
     document.querySelectorAll('#langSwitch button').forEach(b => b.classList.toggle('active', b.dataset.lang === state.lang));
   }
 
@@ -1005,22 +966,23 @@
 
   // 1. HOME
   function renderHome() {
+    const hasMaj = !!state.majorChosen;
     const m = mj(); const prog = getProgress();
-    const resList = state.resources.filter(r => r.major === m.code).slice(0, 4);
+    const resList = hasMaj ? state.resources.filter(r => r.major === m.code).slice(0, 4) : state.resources.slice(0, 4);
     const el = document.getElementById('view-home');
     el.innerHTML = `
       <div class="lane-row">
         <div class="flex items-center gap-12 wrap">
-          <h1 class="lane-title">Hey! Pick your L1 lane</h1>
+          <h1 class="lane-title">${hasMaj ? 'Hey! Pick your L1 lane' : 'Welcome! Choose your L1 major'}</h1>
           <div class="major-pills">
-            ${Object.values(MAJORS).map(x => `<button class="mpill ${state.major === x.code ? 'active' : ''}" style="--m-color:${x.color}" data-pick-major="${x.code}"><span class="dot" style="background:${x.color}"></span>${x.short}</button>`).join('')}
+            ${Object.values(MAJORS).map(x => `<button class="mpill ${hasMaj && state.major === x.code ? 'active' : ''}" style="--m-color:${x.color}" data-pick-major="${x.code}"><span class="dot" style="background:${x.color}"></span>${x.short}</button>`).join('')}
           </div>
         </div>
         <button class="sticker st-soft" data-nav="majors">Explore all 5 majors →</button>
       </div>
 
       <div class="feature-strip">
-        <div class="hero-cobalt">
+        ${hasMaj ? `<div class="hero-cobalt">
           <div class="flex items-center justify-between wrap gap-8">
             <span style="font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;">${esc(m.code)} · ${esc(m.name[state.lang])} · L1</span>
             <span class="sticker st-amber">${prog.done} / ${prog.total} chapters cleared</span>
@@ -1031,7 +993,18 @@
             <button class="btn btn-white btn-sm" data-open-major="${esc(m.code)}">Open ${esc(m.code)} Modules</button>
             <button class="btn btn-outline-white btn-sm" data-nav="vault">Browse Vault</button>
           </div>
-        </div>
+        </div>` : `<div class="hero-cobalt">
+          <div class="flex items-center justify-between wrap gap-8">
+            <span style="font-size:11px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;">NO MAJOR SELECTED YET · L1</span>
+            <span class="sticker st-amber">Optional</span>
+          </div>
+          <h2>Choose your major in Settings to see your progress</h2>
+          <div style="font-size:13.5px;opacity:.92;margin:6px 0 12px;">Pick your major above or inside <strong>Settings → Account</strong> to unlock your personal syllabus progress &amp; module feed. You can still browse every major freely.</div>
+          <div class="flex items-center gap-8 wrap">
+            <button class="btn btn-white btn-sm" data-nav="settings">Choose Major in Settings →</button>
+            <button class="btn btn-outline-white btn-sm" data-nav="majors">Explore All 5 Majors</button>
+          </div>
+        </div>`}
         ${(() => {
           const ex = state.nextExam || { modId: 'st-ana1', title: 'Analyse 1 Midterm', date: new Date(Date.now() + 14*86400000).toISOString().slice(0,10), room: 'Amphi A · 09:00 AM' };
           const dLeft = Math.max(0, Math.ceil((new Date(ex.date + 'T09:00:00') - new Date()) / 86400000));
@@ -1047,35 +1020,145 @@
       </div>
 
       <div class="quick-row">
-        <button class="qt-tile card-click" style="background:var(--accent-soft);" data-nav="majors"><span class="qt-icon" style="background:var(--accent);">📚</span><div><div style="font-weight:850;">Major → Module → Exams</div><div class="subtle">Structured academic directory</div></div></button>
-        <button class="qt-tile card-click" style="background:var(--violet-soft);" data-nav="qa"><span class="qt-icon" style="background:var(--violet);">?</span><div><div style="font-weight:850;">Ask Q&A Question</div><div class="subtle">Get unstuck on a TD exercise</div></div></button>
         <button class="qt-tile card-click" style="background:var(--green-soft);" data-nav="calc"><span class="qt-icon" style="background:var(--green);">⊞</span><div><div style="font-weight:850;">LMD Calculator</div><div class="subtle">Editable university formulas</div></div></button>
+        <button class="qt-tile card-click" style="background:var(--accent-soft);" data-nav="study"><span class="qt-icon" style="background:var(--accent);">⏱</span><div><div style="font-weight:850;">Study Space</div><div class="subtle">Timer, saved PDFs & YouTube</div></div></button>
+        <button class="qt-tile card-click" style="background:var(--violet-soft);" data-nav="qa"><span class="qt-icon" style="background:var(--violet);">?</span><div><div style="font-weight:850;">Ask Q&amp;A</div><div class="subtle">Get unstuck on a TD</div></div></button>
+        <button class="qt-tile card-click" style="background:var(--amber-soft);" data-nav="vault"><span class="qt-icon" style="background:#D97706;">📁</span><div><div style="font-weight:850;">Resource Vault</div><div class="subtle">Exams, TDs &amp; PDFs</div></div></button>
+      </div>
+
+      <div class="card mb-12" id="homeUniCalCard">
+        ${(() => {
+          if (!Array.isArray(state.uniCalendar)) state.uniCalendar = [];
+          const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+          const todayIdx = new Date().getDay(); // 0=Sun..4=Thu
+          const todayName = DAYS[todayIdx] || 'Sun';
+          if (!state.uniCalDay) state.uniCalDay = 'All';
+          const TYPE_COLORS = { Cours: '#2563EB', TD: '#7C3AED', TP: '#16A34A', Exam: '#E11D48', Deadline: '#D97706' };
+          const items = state.uniCalendar
+            .filter(it => state.uniCalDay === 'All' || it.day === state.uniCalDay)
+            .slice()
+            .sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || (a.time || '').localeCompare(b.time || ''));
+          return `
+            <div class="flex items-center justify-between wrap gap-8 mb-10">
+              <div>
+                <div class="flex items-center gap-8 wrap">
+                  <strong style="font-size:16px;">🗓 My University Calendar</strong>
+                  <span class="sticker st-soft">${state.uniCalendar.length} scheduled</span>
+                </div>
+                <div class="subtle">Add your majors, lectures (Cours), TDs, TPs, exams &amp; deadlines</div>
+              </div>
+              <button type="button" class="btn btn-accent btn-sm" id="btnAddUniCal">+ Add Item</button>
+            </div>
+            <div class="pill-row mb-10">
+              ${['All', ...DAYS].map(d => `<button type="button" class="chip ${state.uniCalDay === d ? 'active' : ''}" data-cal-day="${d}">${d === todayName ? '● ' + d : d}</button>`).join('')}
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              ${items.length ? items.map(it => {
+                const col = TYPE_COLORS[it.type] || '#2563EB';
+                return `<div class="vault-row" style="border-inline-start:5px solid ${col};align-items:flex-start;gap:8px;padding:10px 12px;">
+                  <div style="flex:1;min-width:0;">
+                    <div class="flex items-center gap-6 wrap mb-4">
+                      <span class="sticker" style="background:${col};color:#fff;font-size:10px;padding:1px 6px;">${esc(it.type)}</span>
+                      <span class="sticker st-soft" style="font-size:10px;padding:1px 6px;">${esc(it.day)} · ${esc(it.time || 'TBA')}</span>
+                      ${it.major ? `<span class="subtle" style="font-size:10.5px;font-weight:800;">${esc(it.major)}</span>` : ''}
+                    </div>
+                    <strong style="font-size:13.5px;display:block;">${esc(it.title)}</strong>
+                    ${it.room ? `<div class="subtle" style="font-size:11.5px;">📍 ${esc(it.room)}</div>` : ''}
+                  </div>
+                  <button type="button" class="btn btn-surface btn-sm" style="padding:2px 7px;font-size:11px;" data-del-cal="${esc(it.id)}" title="Remove">✕</button>
+                </div>`;
+              }).join('') : `<div class="card-flat subtle" style="grid-column:1/-1;text-align:center;padding:18px;">
+                No classes or TDs added${state.uniCalDay !== 'All' ? ' for ' + state.uniCalDay : ''} yet — tap <strong>+ Add Item</strong> to build your personal L1 timetable!
+              </div>`}
+            </div>
+          `;
+        })()}
       </div>
 
       <div class="mb-12">
         <div class="sec-head"><h3>Recently Viewed Modules</h3></div>
-        <div class="grid-3">
+        ${(state.recentMods || []).length ? `<div class="grid-3">
           ${state.recentMods.map(id => { const { mod, major } = findMod(id); return `<button class="card card-click" style="padding:13px;" data-open-mod="${mod.id}">
             <div class="flex items-center justify-between mb-8"><span class="sticker" style="background:${major.color};color:#fff;">${major.code} · S${mod.sem}</span><span class="subtle">Coef ${mod.coef}</span></div>
             <strong style="font-size:14px;">${esc(mod.name)}</strong>
           </button>`; }).join('')}
-        </div>
+        </div>` : `<div class="card-flat subtle">No modules viewed yet — open any major to start browsing modules, Q&amp;A, and exams.</div>`}
       </div>
 
       <div class="home-split">
         <div>
-          <div class="sec-head"><h3>Latest in ${esc(m.code)}</h3><button class="link-btn" data-nav="vault">See all →</button></div>
-          <div class="stack">${resList.map(r => vaultRowHtml(r)).join('')}</div>
+          <div class="sec-head"><h3>${hasMaj ? 'Latest in ' + esc(m.code) : 'Latest Across All Majors'}</h3><button class="link-btn" data-nav="vault">See all →</button></div>
+          <div class="stack">${resList.length ? resList.map(r => vaultRowHtml(r)).join('') : '<div class="card-flat subtle">No documents uploaded for this major yet.</div>'}</div>
         </div>
         <div>
-          <div class="sec-head"><h3>Live Campus Feed</h3><button class="link-btn" data-nav="feed">Open Feed →</button></div>
-          <div class="stack">${state.posts.slice(0, 2).map(p => postCardHtml(p, true)).join('')}</div>
+          <div class="sec-head"><h3>👑 Founder Updates</h3><button class="link-btn" data-nav="feed">Open Feed →</button></div>
+          ${(() => {
+            const updates = (state.founderUpdates || []).filter(u => u.target === 'ALL' || (hasMaj && u.target === state.major));
+            const founderPost = (state.posts || []).find(p => p.authorRole === 'founder' || (state.user?.role === 'founder' && p.author === state.user.name));
+            let out = '';
+            if (updates.length) {
+              out += updates.slice(0, 2).map(u => `<div class="card" style="background:var(--amber-soft);border-color:var(--border);margin-bottom:8px;">
+                <div class="flex items-center justify-between mb-6"><span class="sticker st-dark">👑 Founder News</span><span class="sticker st-soft">${esc(u.target === 'ALL' ? 'All Majors' : u.target)} · ${esc(u.time || 'Just now')}</span></div>
+                <div style="font-size:14px;font-weight:700;line-height:1.45;">${esc(u.text)}</div>
+              </div>`).join('');
+            } else if (state.globalAnnouncement) {
+              out += `<div class="card" style="background:var(--amber-soft);border-color:var(--border);margin-bottom:8px;">
+                <div class="flex items-center justify-between mb-6"><span class="sticker st-dark">👑 Founder Announcement</span><span class="sticker st-soft">All Majors</span></div>
+                <div style="font-size:14px;font-weight:700;line-height:1.45;">${esc(state.globalAnnouncement)}</div>
+              </div>`;
+            }
+            if (founderPost) {
+              out += `<div class="mt-8">${postCardHtml(founderPost, true)}</div>`;
+            }
+            if (!out) {
+              out = `<div class="card-flat subtle">No founder updates or news posted for ${hasMaj ? esc(m.code) : 'your major'} yet. Check back here for announcements and latest founder posts!</div>`;
+            }
+            return out;
+          })()}
         </div>
       </div>
     `;
-    el.querySelectorAll('[data-pick-major]').forEach(b => b.addEventListener('click', () => { state.major = b.dataset.pickMajor; saveState(); renderAll(); }));
+    el.querySelectorAll('[data-pick-major]').forEach(b => b.addEventListener('click', () => { state.major = b.dataset.pickMajor; state.majorChosen = true; saveState(); renderAll(); }));
     el.querySelectorAll('[data-open-major]').forEach(b => b.addEventListener('click', () => openMajorPage(b.dataset.openMajor)));
     el.querySelectorAll('[data-open-mod]').forEach(b => b.addEventListener('click', () => openModulePage(b.dataset.openMod)));
+    el.querySelectorAll('[data-cal-day]').forEach(b => b.addEventListener('click', () => { state.uniCalDay = b.dataset.calDay; saveState(); renderHome(); }));
+    el.querySelectorAll('[data-del-cal]').forEach(b => b.addEventListener('click', () => {
+      state.uniCalendar = (state.uniCalendar || []).filter(x => x.id !== b.dataset.delCal);
+      saveState(); renderHome(); toast('Removed from calendar');
+    }));
+    const addCalBtn = document.getElementById('btnAddUniCal');
+    if (addCalBtn) addCalBtn.addEventListener('click', () => {
+      const defMaj = state.majorChosen ? state.major : 'ST';
+      openModal(`<div class="modal-head"><h3>🗓 Add to University Calendar</h3><button class="icon-btn" id="clUniCal">×</button></div>
+        <form id="uniCalForm" class="stack">
+          <div><label class="field-label">Module / Title</label><input class="input" id="ucTitle" required placeholder="e.g. Analyse 1, TD Série 2 Physique"></div>
+          <div class="grid-2">
+            <div><label class="field-label">Type</label><select class="select" id="ucType"><option>Cours</option><option>TD</option><option>TP</option><option>Exam</option><option>Deadline</option></select></div>
+            <div><label class="field-label">Major</label><select class="select" id="ucMajor">${Object.keys(MAJORS).map(k => `<option value="${k}" ${k===defMaj?'selected':''}>${k}</option>`).join('')}</select></div>
+          </div>
+          <div class="grid-2">
+            <div><label class="field-label">Day</label><select class="select" id="ucDay"><option>Sun</option><option>Mon</option><option>Tue</option><option>Wed</option><option>Thu</option></select></div>
+            <div><label class="field-label">Time</label><input class="input" id="ucTime" placeholder="e.g. 08:30 – 10:00"></div>
+          </div>
+          <div><label class="field-label">Room / Amphi (optional)</label><input class="input" id="ucRoom" placeholder="e.g. Amphi A, Salle 12, Lab 3"></div>
+          <button class="btn btn-accent" type="submit">Add to Calendar</button>
+        </form>`);
+      document.getElementById('clUniCal').addEventListener('click', closeModal);
+      document.getElementById('uniCalForm').addEventListener('submit', e => {
+        e.preventDefault();
+        if (!Array.isArray(state.uniCalendar)) state.uniCalendar = [];
+        state.uniCalendar.push({
+          id: 'uc' + Date.now(),
+          title: document.getElementById('ucTitle').value.trim(),
+          type: document.getElementById('ucType').value,
+          major: document.getElementById('ucMajor').value,
+          day: document.getElementById('ucDay').value,
+          time: document.getElementById('ucTime').value.trim() || 'TBA',
+          room: document.getElementById('ucRoom').value.trim()
+        });
+        saveState(); closeModal(); renderHome(); toast('Added to your University Calendar!');
+      });
+    });
     document.getElementById('homeStartFocus').addEventListener('click', () => { startTimer(); nav('study'); });
     const edEx = document.getElementById('homeEditExam');
     if (edEx) edEx.addEventListener('click', () => {
@@ -1196,8 +1279,8 @@
             <div class="flex items-center justify-between"><span class="sticker st-blue">Coef ${mod.coef}</span><span class="subtle">${mod.cred} credits</span></div>
             <strong style="font-size:15.5px;">${esc(mod.name)}</strong>
             <div class="flex gap-6 wrap">${mod.td ? '<span class="sticker st-soft">TD</span>' : ''}${mod.tp ? '<span class="sticker st-soft">TP</span>' : ''}<span class="sticker st-soft">${examCount} Exams · ${resCount} files</span></div>
-            <div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${m.color};"></div></div>
-            <div class="subtle">${done}/${mod.chapters.length} chapters · Open Courses & Exams →</div>
+            ${(state.majorChosen && m.code === state.major) ? `<div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${m.color};"></div></div>
+            <div class="subtle">${done}/${mod.chapters.length} chapters · Open Courses & Exams →</div>` : `<div class="subtle">Open Modules, Q&amp;A &amp; Exams →</div>`}
           </button>`;
         }).join('')}
       </div>
@@ -1450,15 +1533,16 @@
           <div class="stack">${list.length ? list.map(p => postCardHtml(p, false)).join('') : `<div class="card-flat muted">No posts in this filter.</div>`}</div>
         </div>
         <div class="stack">
-          <div class="card"><strong>Trending on Campus</strong><div class="stack mt-12" style="gap:7px;"><div class="trend-row"><span>#Analyse1Midterm</span><span class="subtle">142</span></div><div class="trend-row"><span>#AmphiA</span><span class="subtle">89</span></div><div class="trend-row"><span>#ChimieNotes</span><span class="subtle">64</span></div></div></div>
+          <div class="card"><strong>Trending on Campus</strong><div class="stack mt-12" style="gap:7px;">${(() => {
+            const counts = {};
+            (state.posts || []).forEach(p => (p.tags || []).forEach(t => { const k = '#' + t.replace(/^#/, ''); counts[k] = (counts[k] || 0) + 1; }));
+            const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+            return top.length ? top.map(([tag, c]) => `<div class="trend-row"><span>${esc(tag)}</span><span class="subtle">${c}</span></div>`).join('') : '<div class="subtle">No trending tags yet — add #hashtags when you post!</div>';
+          })()}</div></div>
           ${(() => {
-            const myPts = state.myScore || 420;
+            const myPts = state.myScore || 0;
             const myNm = (state.user?.name || state.profile.name || 'You');
             const board = [
-              { name: 'Yasmine B.', maj: 'ST', pts: 680 },
-              { name: 'Rami K.', maj: 'INFO', pts: 590 },
-              { name: 'Lina S.', maj: 'SNV', pts: 455 },
-              { name: 'Nabil T.', maj: 'SM', pts: 380 },
               { name: myNm, maj: state.major, pts: myPts, isMe: true }
             ].sort((a, b) => b.pts - a.pts);
             const myRank = board.findIndex(x => x.isMe) + 1;
@@ -1490,7 +1574,7 @@
           <div class="card" style="padding:12px;">
             <div class="flex items-center justify-between mb-8"><strong style="font-size:13px;">Follow &amp; Contact</strong></div>
             <div class="flex gap-6 wrap">
-              <a class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11.5px;" href="${esc((state.siteSocials||{}).instagram || 'https://instagram.com/')}" target="_blank" rel="noopener">📸 Instagram</a>
+              <a class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11.5px;" href="${esc((state.siteSocials||{}).instagram || 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D')}" target="_blank" rel="noopener">📸 Instagram</a>
               <a class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11.5px;" href="${esc((state.siteSocials||{}).twitter || 'https://x.com/')}" target="_blank" rel="noopener">𝕏 Twitter</a>
               <a class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11.5px;" href="${esc((state.siteSocials||{}).youtube || 'https://youtube.com/')}" target="_blank" rel="noopener">▶️ YouTube</a>
               <a class="btn btn-surface btn-sm" style="padding:4px 9px;font-size:11.5px;" href="mailto:${esc((state.siteSocials||{}).gmail || 'moderator@campusvault.app')}">✉️ Email Mod</a>
@@ -1509,14 +1593,13 @@
     if (simBtn) simBtn.addEventListener('click', () => {
       openModal(`<div class="modal-head"><h3>🏆 New Top 3 Spotlight!</h3><button class="icon-btn" id="clTop3">×</button></div>
         ${(() => {
-          const myPts = state.myScore || 420;
-          const myRank = myPts >= 680 ? 1 : myPts >= 590 ? 2 : myPts >= 455 ? 3 : myPts >= 380 ? 4 : 5;
-          const top3Msg = myRank <= 3 ? `🏆 You are currently #${myRank} in the Top 3!` : `You are currently Rank #${myRank} · +${Math.max(1, 455 - myPts + 1)} pts to reach Top 3`;
+          const myPts = state.myScore || 0;
+          const myNm = esc(state.user?.name || state.profile.name || 'You');
           return `<div class="card-flat" style="background:var(--amber-soft);text-align:center;padding:22px;">
             <div class="sticker st-dark mb-8">5-Hour Leaderboard Update</div>
-            <h2 style="margin:6px 0;">${myRank === 1 ? 'You hold #1!' : 'Yasmine B. holds #1!'}</h2>
-            <p class="muted" style="margin:0 0 10px;">Top 3 right now: <strong>#1 Yasmine B. (680)</strong> · <strong>#2 Rami K. (590)</strong> · <strong>#3 Lina S. (455)</strong></p>
-            <div class="sticker st-blue">${top3Msg}</div>
+            <h2 style="margin:6px 0;">Live Rankings</h2>
+            <p class="muted" style="margin:0 0 10px;">Currently tracked: <strong>#1 ${myNm} (${myPts} pts)</strong>. More real students appear here as they post &amp; contribute!</p>
+            <div class="sticker st-blue">🏆 Real Accounts Only</div>
           </div>`;
         })()}
         <button class="btn btn-accent mt-12" id="goTop3Feed" style="width:100%;">Keep Contributing to Climb</button>`);
@@ -1586,6 +1669,64 @@
   }
 
   // 9. PRIVATE MESSAGING (Dedicated full-page inbox)
+  let _callTimerId = null;
+  function openCallModal(targetName, isGroup, mode, membersList) {
+    if (_callTimerId) { clearInterval(_callTimerId); _callTimerId = null; }
+    let muted = false, camOff = mode !== 'video', secs = 0;
+    const myName = state.user?.name || state.profile?.name || 'You';
+    const myPfp = state.profile?.avatarImg || '';
+    const others = isGroup && Array.isArray(membersList) && membersList.length ? membersList : [targetName];
+    const tileColors = ['#2563EB', '#7C3AED', '#16A34A', '#D97706', '#E11D48', '#0891B2'];
+    const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+    const avatarHtml = (nm, img, idx, isMe, isMuted) => {
+      const init = String(nm || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
+      const bg = tileColors[idx % tileColors.length];
+      const ring = isMe && isMuted ? 'box-shadow:0 0 0 3px #DA373C;' : (isMe ? 'box-shadow:0 0 0 3.5px #23A559;' : 'box-shadow:0 0 0 2px rgba(255,255,255,.16);');
+      return `<div style="position:relative;background:#1E1F22;border:1.5px solid #2B2D31;border-radius:16px;padding:18px 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:132px;">
+        <div style="position:relative;width:68px;height:68px;border-radius:50%;${ring}display:grid;place-items:center;background:${bg};color:#fff;font-size:22px;font-weight:900;overflow:visible;transition:box-shadow .18s;">
+          ${img ? `<img src="${img}" alt="${esc(nm)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">` : init}
+          ${isMe && isMuted ? `<span style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#DA373C;border:2px solid #1E1F22;display:grid;place-items:center;font-size:11px;">🔇</span>` : (isMe ? `<span style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#23A559;border:2px solid #1E1F22;display:grid;place-items:center;font-size:11px;">🎤</span>` : '')}
+        </div>
+        <div style="font-size:12.5px;font-weight:800;color:#F2F3F5;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(nm)}${isMe ? ' (You)' : ''}</div>
+      </div>`;
+    };
+    const draw = () => {
+      const tiles = [
+        avatarHtml(myName, myPfp, 0, true, muted),
+        ...others.map((nm, i) => avatarHtml(nm, '', i + 1, false, false))
+      ];
+      const cols = tiles.length <= 2 ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(120px, 1fr))';
+      openModal(`<div class="modal-head"><h3>${mode === 'video' ? '📹 Video Call' : '📞 Voice Channel'} · ${esc(targetName)}</h3><button class="icon-btn" id="clCallX">×</button></div>
+        <div style="background:#111214;border:1.5px solid #1A1816;border-radius:16px;padding:16px;">
+          <div class="flex items-center justify-between wrap gap-8 mb-12">
+            <span class="sticker" style="background:${camOff ? '#2B2D31' : '#23A559'};color:#fff;border-color:#2B2D31;">${camOff ? (mode === 'video' ? '● Voice Only' : '● Connected') : '● Camera Live'}</span>
+            <span style="font-size:12.5px;font-weight:800;color:#949BA4;" id="callTimerTxt">Calling… (${fmt(secs)})</span>
+          </div>
+          <div style="display:grid;grid-template-columns:${cols};gap:10px;margin-bottom:16px;">
+            ${tiles.join('')}
+          </div>
+          <div style="background:#1E1F22;border-radius:999px;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" style="background:${muted ? '#DA373C' : '#2B2D31'};color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallMute">${muted ? '🔇 Unmute' : '🎤 Mute'}</button>
+            <button type="button" class="btn btn-sm" style="background:${camOff ? '#2B2D31' : '#2563EB'};color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallCam">${camOff ? '📷 Cam On' : '🚫 Cam Off'}</button>
+            <button type="button" class="btn btn-sm" style="background:#DA373C;color:#fff;border-color:#DA373C;border-radius:999px;" id="btnCallEnd">📵 Leave</button>
+          </div>
+        </div>
+        <p class="subtle mt-8" style="font-size:11.5px;margin-bottom:0;text-align:center;">Discord-style call stage ready — live multi-device voice/video connects once WebRTC signaling is enabled.</p>`);
+      const hang = () => { if (_callTimerId) { clearInterval(_callTimerId); _callTimerId = null; } closeModal(); toast('Left call'); };
+      document.getElementById('clCallX').addEventListener('click', hang);
+      document.getElementById('btnCallEnd').addEventListener('click', hang);
+      document.getElementById('btnCallMute').addEventListener('click', () => { muted = !muted; draw(); });
+      document.getElementById('btnCallCam').addEventListener('click', () => { camOff = !camOff; draw(); });
+    };
+    draw();
+    _callTimerId = setInterval(() => {
+      secs++;
+      const t = document.getElementById('callTimerTxt');
+      if (t) t.textContent = 'Connected · ' + fmt(secs);
+      else { clearInterval(_callTimerId); _callTimerId = null; }
+    }, 1000);
+  }
+
   let replyDraft = null;
   function renderMessages() {
     const filtered = state.dms.filter(d => {
@@ -1612,7 +1753,7 @@
       <div class="dm-shell">
         <div class="dm-list">
           <div style="padding:10px 12px;border-bottom:1px solid var(--border-soft);background:var(--amber-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div><strong style="font-size:12.5px;">Meet an L1 Student</strong><div class="subtle">48 peers online now</div></div>
+            <div><strong style="font-size:12.5px;">Meet an L1 Student</strong><div class="subtle">Connect with real L1 students</div></div>
             <button class="btn btn-surface btn-sm" id="btnMeetConnect">Connect</button>
           </div>
           ${filtered.length ? filtered.map(c => `<button class="dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}">
@@ -1633,7 +1774,10 @@
                 ${active.online && state.profile.showOnline ? '<span class="subtle">Online</span>' : ''}
                 ${state.studyStatus?.text && state.studyStatus.expiresAt > Date.now() ? `<span class="status-pill-live" style="font-size:10.5px;padding:2px 8px;">${esc(state.studyStatus.text)}</span>` : ''}
               </div>
-              <div class="flex gap-6">
+              <div class="flex gap-6 wrap">
+                <button class="btn btn-surface btn-sm" id="dmCallVoiceBtn" title="Voice Call">📞 Call</button>
+                <button class="btn btn-surface btn-sm" id="dmCallVideoBtn" title="Video Call">📹 Video</button>
+                <button class="btn btn-accent btn-sm" id="dmInviteStudyBtn" title="Invite to Study Space">⏱ Study</button>
                 ${active.isGroup
                   ? `<button class="btn btn-surface btn-sm" id="dmGrpInfoBtn">👥 Group Info</button>`
                   : `<button class="btn btn-surface btn-sm" id="dmBlockBtn">${(state.profile.blocked||[]).includes(active.name) ? 'Unblock' : 'Block'}</button>`}
@@ -1721,7 +1865,7 @@
     el.querySelectorAll('[data-dmt]').forEach(b => b.addEventListener('click', () => { state.dmTab = b.dataset.dmt; saveState(); renderMessages(); }));
     el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => { state.activeDm = b.dataset.dm; const c = state.dms.find(x => x.id === state.activeDm); if (c) c.unread = 0; saveState(); renderNav(); renderMessages(); }));
     const doRandom = () => requireAuth(() => {
-      const pool = [['Karim M.','SM'],['Lina S.','SNV'],['Nabil T.','ST'],['Meriem M.','MED']];
+      const pool = [];
       const [nm, mjCode] = pool[Math.floor(Math.random() * pool.length)];
       let existing = state.dms.find(x => x.name === nm);
       if (!existing) {
@@ -1766,10 +1910,21 @@
         else { state.profile.blocked.push(active.name); toast(`Blocked ${active.name}`); }
         saveState(); renderMessages();
       });
-      const giBtn = document.getElementById('dmGrpInfoBtn');
+      const dmVoiceBtn = document.getElementById('dmCallVoiceBtn');
+    if (dmVoiceBtn && active) dmVoiceBtn.addEventListener('click', () => openCallModal(active.name, !!active.isGroup, 'voice', active.members || []));
+    const dmVideoBtn = document.getElementById('dmCallVideoBtn');
+    if (dmVideoBtn && active) dmVideoBtn.addEventListener('click', () => openCallModal(active.name, !!active.isGroup, 'video', active.members || []));
+    const dmInvSt = document.getElementById('dmInviteStudyBtn');
+    if (dmInvSt && active) dmInvSt.addEventListener('click', () => {
+      if (!state.studyRoom) state.studyRoom = { id: 'CV-' + Math.floor(1000 + Math.random()*9000), host: state.user?.name || state.profile.name || 'You', muted: false, members: [] };
+      const inviteList = active.isGroup && Array.isArray(active.members) && active.members.length ? active.members : [active.name];
+      inviteList.forEach(nm => { if (!state.studyRoom.members.includes(nm)) state.studyRoom.members.push(nm); });
+      saveState(); nav('study'); toast('Invited ' + active.name + ' to your Study Room!');
+    });
+    const giBtn = document.getElementById('dmGrpInfoBtn');
       if (giBtn) giBtn.addEventListener('click', () => {
-        if (!Array.isArray(active.members)) active.members = ['Yasmine B.', 'Rami K.'];
-        if (!Array.isArray(active.admins)) active.admins = ['Yasmine B.'];
+        if (!Array.isArray(active.members)) active.members = [];
+        if (!Array.isArray(active.admins)) active.admins = [];
         const openGi = () => {
           const nonMembers = Object.keys(PEER_PROFILES).filter(n => !active.members.includes(n));
           openModal(`<div class="modal-head"><h3>👥 ${esc(active.name)}</h3><button class="icon-btn" id="clGi">×</button></div>
@@ -1985,44 +2140,44 @@
       badgeBg: '#FEF3C7', badgeText: '#1A1816', tag: 'Default'
     },
     {
-      id: 'hollow', name: 'Hallownest', icon: '🦋', task: 'Get 1K+ score on a post',
-      progText: '420 / 1,000', pct: 42,
+      id: 'hollow', name: 'Hallownest', icon: '🦋', task: 'Invite 5 friends with your link',
+      progText: '0 / 5', pct: 0,
       cardBg: '#0F172A', cardText: '#E2E8F0', mutedText: '#94A3B8',
       borderColor: '#93C5FD', shadow: '0 4px 0 #1E3A8A',
       bannerBg: 'linear-gradient(135deg, #020617 0%, #1E293B 45%, #3B82F6 100%)',
-      badgeBg: '#1E293B', badgeText: '#BFDBFE', tag: 'Hollow Knight Vibe'
+      badgeBg: '#1E293B', badgeText: '#BFDBFE', tag: '5 Invites'
     },
     {
-      id: 'anime', name: 'Sakura Sunset', icon: '🌸', task: 'Reach a 7-Day Study Streak',
-      progText: '5 / 7 days', pct: 71,
+      id: 'anime', name: 'Sakura Sunset', icon: '🌸', task: 'Spend 1 hour (60m) on CampusVault',
+      progText: '0 / 60 min', pct: 0,
       cardBg: 'linear-gradient(180deg, #FFF1F2 0%, #FEF3C7 100%)', cardText: '#1A1816', mutedText: '#7F1D1D',
       borderColor: '#BE123C', shadow: '0 4px 0 #BE123C',
       bannerBg: 'linear-gradient(135deg, #FB7185 0%, #F472B6 45%, #F59E0B 100%)',
-      badgeBg: '#FFE4E6', badgeText: '#9F1239', tag: 'Anime Vibe'
+      badgeBg: '#FFE4E6', badgeText: '#9F1239', tag: '1h Active'
     },
     {
-      id: 'tomjerry', name: 'Cartoon Chase', icon: '🧀', task: 'Share 5 Vault PDFs',
-      progText: '2 / 5 PDFs', pct: 40,
+      id: 'tomjerry', name: 'Cartoon Chase', icon: '🧀', task: 'Reach 1,000 Followers',
+      progText: '0 / 1,000', pct: 0,
       cardBg: '#FEF9C3', cardText: '#1A1816', mutedText: '#713F12',
       borderColor: '#DC2626', shadow: '0 4px 0 #0284C7',
       bannerBg: 'linear-gradient(135deg, #FACC15 0%, #EF4444 55%, #0284C7 100%)',
-      badgeBg: '#FDE047', badgeText: '#1A1816', tag: 'Tom & Jerry Vibe'
+      badgeBg: '#FDE047', badgeText: '#1A1816', tag: '1K Followers'
     },
     {
-      id: 'midnight', name: 'Midnight Ink', icon: '🌙', task: 'Reach 100 Followers',
-      progText: '48 / 100', pct: 48,
+      id: 'midnight', name: 'Midnight Ink', icon: '🌙', task: 'Spend 30 min on CampusVault',
+      progText: '0 / 30 min', pct: 0,
       cardBg: '#18181B', cardText: '#F4F4F5', mutedText: '#A1A1AA',
       borderColor: '#38BDF8', shadow: '0 4px 0 #0EA5E9',
       bannerBg: 'linear-gradient(135deg, #09090B 0%, #1E3A8A 60%, #0EA5E9 100%)',
-      badgeBg: '#27272A', badgeText: '#7DD3FC', tag: '100 Followers'
+      badgeBg: '#27272A', badgeText: '#7DD3FC', tag: '30m Active'
     },
     {
-      id: 'emerald', name: 'Forest Scholar', icon: '🍃', task: 'Get 3 Accepted Q&A Answers',
-      progText: '1 / 3 accepted', pct: 33,
+      id: 'emerald', name: 'Forest Scholar', icon: '🍃', task: 'Invite 10 friends with your link',
+      progText: '0 / 10', pct: 0,
       cardBg: '#ECFDF5', cardText: '#064E3B', mutedText: '#047857',
       borderColor: '#059669', shadow: '0 4px 0 #D97706',
       bannerBg: 'linear-gradient(135deg, #065F46 0%, #10B981 55%, #F59E0B 100%)',
-      badgeBg: '#D1FAE5', badgeText: '#065F46', tag: 'Q&A Master'
+      badgeBg: '#D1FAE5', badgeText: '#065F46', tag: '10 Invites'
     }
   ];
 
@@ -2082,7 +2237,7 @@
       document.getElementById('btnPeerFollow').addEventListener('click', () => requireAuth(() => {
         const i = state.following.indexOf(peer.name);
         if (i >= 0) { state.following.splice(i, 1); toast(`Unfollowed ${peer.name}`); }
-        else { state.following.push(peer.name); toast(peer.isPrivate ? `Follow request accepted (demo) — viewing ${peer.name}!` : `Following ${peer.name}!`); }
+        else { state.following.push(peer.name); toast(peer.isPrivate ? `Following ${peer.name}!` : `Following ${peer.name}!`); }
         saveState(); renderProfile();
       }));
       const pb = document.getElementById('btnPeerBlock');
@@ -2104,7 +2259,7 @@
     const myReposts = state.posts.filter(x => x.reposted);
     const el = document.getElementById('view-profile');
     const locked = p.isPrivate && state.viewProfileAsGuest;
-    const followerCount = typeof p.followersCount === 'number' ? p.followersCount : 48;
+    const followerCount = typeof p.followersCount === 'number' ? p.followersCount : 0;
 
     el.innerHTML = `
       <div class="card" style="padding:0;overflow:hidden;background:${activeTheme.cardBg};color:${activeTheme.cardText};border-color:${activeTheme.borderColor};box-shadow:${activeTheme.shadow};">
@@ -2163,7 +2318,7 @@
               ? `<span style="font-size:13px;color:${activeTheme.mutedText};">🔒 Followers & Following hidden</span>`
               : `<button type="button" class="link-btn" id="btnShowFollowers" style="font-size:13px;color:${activeTheme.cardText};"><strong>${followerCount}</strong> Followers</button>
                  <button type="button" class="link-btn" id="btnShowFollowing" style="font-size:13px;color:${activeTheme.cardText};"><strong>${state.following.length}</strong> Following</button>`}
-            <span class="sticker st-amber">🔥 5-Day Streak</span>
+            <span class="sticker st-amber">🔥 ${state.streak || 0}-Day Streak</span>
             ${(state.referrals||0) >= 10 ? `<span class="sticker st-dark">⚡ Founding Sharer (10+)</span>` : ((state.referrals||0) >= 5 ? `<span class="sticker st-blue">📣 Campus Ambassador (5+)</span>` : '')}
             <span class="sticker" style="background:${activeTheme.badgeBg};color:${activeTheme.badgeText};">★ Helper Badge</span>
           </div>
@@ -2177,13 +2332,44 @@
         <button class="btn btn-accent btn-sm" id="btnReqFollowCard">${p.reqSent ? 'Follow Request Sent ✓' : 'Send Follow Request'}</button>
       </div>` : `
         <div class="pill-row mt-16 mb-12">
-          ${[['posts','Posts'],['reposts','↻ Reposts'],['resources','Shared Resources'],['collections','Collections'],['badges','Badges & Activity'],['themes','🎨 Themes']].map(([id,lb]) => `<button class="chip ${state.profileTab === id ? 'active' : ''}" data-ptab="${id}">${lb}</button>`).join('')}
+          ${[['posts','Posts'],['reposts','↻ Reposts'],['saved','🔖 Saved'],['resources','Shared Resources'],['badges','Badges & Activity'],['themes','🎨 Themes']].map(([id,lb]) => `<button class="chip ${state.profileTab === id || (id === 'saved' && state.profileTab === 'collections') ? 'active' : ''}" data-ptab="${id}">${lb}</button>`).join('')}
         </div>
         <div class="stack">
           ${state.profileTab === 'posts' ? (myPosts.length ? myPosts.map(x => postCardHtml(x, true)).join('') : `<div class="card-flat muted">No public posts yet.</div>`) : ''}
           ${state.profileTab === 'reposts' ? (myReposts.length ? myReposts.map(x => postCardHtml(x, true)).join('') : `<div class="card-flat muted">No reposts yet — tap ↻ on any post in Campus Feed to repost it here.</div>`) : ''}
           ${state.profileTab === 'resources' ? state.resources.filter(r => r.major === m.code).slice(0,4).map(r => vaultRowHtml(r)).join('') : ''}
-          ${state.profileTab === 'collections' ? state.collections.map(c => `<div class="card-flat flex justify-between"><strong>📁 ${esc(c.name)}</strong><span class="subtle">${c.privacy} · ${c.items.length} items</span></div>`).join('') : ''}
+          ${(state.profileTab === 'saved' || state.profileTab === 'collections') ? (() => {
+            const savedItems = (state.savedRes || []).map(id => state.resources.find(x => x.id === id)).filter(Boolean);
+            return `<div class="stack" style="gap:12px;">
+              <div class="card-flat">
+                <div class="flex items-center justify-between wrap gap-8 mb-8">
+                  <div><strong>🔖 Saved PDFs &amp; Exams (${savedItems.length})</strong><div class="subtle">Open any saved PDF here or inside Study Space</div></div>
+                  <button type="button" class="btn btn-surface btn-sm" data-nav="vault">Browse Vault →</button>
+                </div>
+                <div class="stack" style="gap:7px;">
+                  ${savedItems.length ? savedItems.map(r => `<div class="vault-row" style="align-items:center;">
+                    <div style="flex:1;min-width:0;cursor:pointer;" data-prev-res="${r.id}">
+                      <strong style="font-size:13.5px;">${esc(r.title)}</strong>
+                      <div class="subtle">${esc(r.major)} · ${esc(r.type)} · ${esc(r.year || '')}</div>
+                    </div>
+                    <div class="flex gap-6">
+                      <button type="button" class="btn btn-dark btn-sm" data-prev-res="${r.id}">Open</button>
+                      <button type="button" class="btn btn-surface btn-sm" data-save-res="${r.id}" title="Remove from Saved">✕</button>
+                    </div>
+                  </div>`).join('') : `<div class="subtle">Nothing saved yet — tap 🔖 on any PDF in Vault or Majors to save it here.</div>`}
+                </div>
+              </div>
+              <div class="card-flat">
+                <div class="flex items-center justify-between wrap gap-8 mb-8">
+                  <strong>📁 Folders &amp; Collections</strong>
+                  <button type="button" class="btn btn-accent btn-sm" data-nav="collections">Manage Folders →</button>
+                </div>
+                <div class="stack" style="gap:7px;">
+                  ${(state.collections || []).map(c => `<div class="card-flat flex justify-between" style="padding:9px 12px;"><strong>📁 ${esc(c.name)}</strong><span class="subtle">${esc(c.privacy)} · ${c.items.length} items</span></div>`).join('')}
+                </div>
+              </div>
+            </div>`;
+          })() : ''}
           ${state.profileTab === 'badges' ? `<div class="stack" style="gap:10px;">
             <div class="card-flat" style="background:var(--amber-soft);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
               <div style="flex:1;min-width:200px;">
@@ -2195,7 +2381,7 @@
               <button type="button" class="btn btn-accent btn-sm" id="btnOpenRefCard">Share Link</button>
             </div>
             <div class="grid-3">
-              <div class="card-flat"><strong>🔥 5-Day Streak</strong><div class="subtle">Studied 5 days in a row</div></div>
+              <div class="card-flat"><strong>🔥 ${state.streak || 0}-Day Streak</strong><div class="subtle">Keep studying daily to build your streak</div></div>
               <div class="card-flat"><strong>📣 Ambassador</strong><div class="subtle">${(state.referrals||0)>=5?'Unlocked ✓':'Invite 5 friends'}</div></div>
               <div class="card-flat"><strong>⚡ Founding Sharer</strong><div class="subtle">${(state.referrals||0)>=10?'Unlocked ✓':'Invite 10 friends'}</div></div>
             </div>
@@ -2205,10 +2391,13 @@
               <div><strong style="font-size:13.5px;">🎨 Unlockable Profile Themes</strong><div class="subtle">Complete campus tasks to unlock special vibes (Hallownest, Sakura Sunset, Cartoon Chase & more).</div></div>
               <span class="sticker st-dark">${p.unlockedThemes.length} / ${PROFILE_THEMES.length} Unlocked</span>
             </div>
+            ${_previewThemeId ? `<div class="card-flat mb-8" style="background:var(--accent-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;"><strong>👁 Previewing theme site-wide</strong><button type="button" class="btn btn-dark btn-sm" id="btnExitThemePrev">Exit Preview</button></div>` : ''}
             <div class="theme-grid">
               ${PROFILE_THEMES.map(t => {
-                const isUnl = p.unlockedThemes.includes(t.id);
+                const st = getThemeProgress(t.id);
+                const isUnl = st.done || p.unlockedThemes.includes(t.id);
                 const isEq = (p.theme || 'classic') === t.id;
+                const isPrev = _previewThemeId === t.id;
                 return `<div class="theme-card ${isEq ? 'equipped' : ''}">
                   <div class="theme-swatch-band" style="background:${t.bannerBg};color:#fff;border-color:${t.borderColor};">
                     <span>${t.icon} ${esc(t.name)}</span>
@@ -2216,12 +2405,12 @@
                   </div>
                   <div style="padding:11px;display:flex;flex-direction:column;gap:6px;flex:1;">
                     <div style="font-size:12px;font-weight:800;">Task: ${esc(t.task)}</div>
-                    <div class="theme-prog"><span style="width:${isUnl ? 100 : t.pct}%;"></span></div>
-                    <div class="subtle" style="font-size:11px;">${isUnl ? 'Task complete ✓' : t.progText}</div>
+                    <div class="theme-prog"><span style="width:${isUnl ? 100 : st.pct}%;"></span></div>
+                    <div class="subtle" style="font-size:11px;">${isUnl ? 'Unlocked ✓' : st.text}</div>
                     <div class="flex gap-6 mt-8" style="margin-top:auto;">
                       ${isUnl
-                        ? `<button type="button" class="btn ${isEq ? 'btn-dark' : 'btn-accent'} btn-sm" style="flex:1;" data-equip-theme="${t.id}">${isEq ? 'Equipped ✓' : 'Equip Theme'}</button>`
-                        : `<button type="button" class="btn btn-surface btn-sm" style="flex:1;" disabled>🔒 Locked</button><button type="button" class="btn btn-accent btn-sm" data-unlock-theme="${t.id}" title="Demo unlock">Unlock</button>`}
+                        ? `<button type="button" class="btn ${isEq ? 'btn-dark' : 'btn-accent'} btn-sm" style="flex:1;" data-equip-theme="${t.id}">${isEq ? 'Active Site-Wide ✓' : 'Use Site-Wide'}</button>`
+                        : `<button type="button" class="btn btn-surface btn-sm" style="flex:1;" disabled>🔒 Locked</button><button type="button" class="btn btn-accent btn-sm" data-preview-theme="${t.id}">${isPrev ? 'Previewing' : '👁 Try'}</button>`}
                     </div>
                   </div>
                 </div>`;
@@ -2296,7 +2485,7 @@
         const cleanHandle = lbl.replace(/^@/, '');
         let url = document.getElementById('blUrl').value.trim();
         if (!url) {
-          if (plat === 'instagram') url = 'https://instagram.com/' + cleanHandle;
+          if (plat === 'instagram') url = 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D' + cleanHandle;
           else if (plat === 'twitter') url = 'https://x.com/' + cleanHandle;
           else if (plat === 'youtube') url = 'https://youtube.com/@' + cleanHandle;
           else url = 'https://campusvault.app';
@@ -2320,7 +2509,7 @@
           <button type="button" class="btn btn-accent btn-sm" id="copyRefBtn">Copy</button>
         </div>
         <div class="flex gap-8">
-          <button type="button" class="btn btn-surface btn-sm" style="flex:1;" id="simRefPlus">+1 Demo Join (Test Reward)</button>
+          
         </div>`);
       document.getElementById('clRef').addEventListener('click', closeModal);
       document.getElementById('copyRefBtn').addEventListener('click', () => {
@@ -2351,7 +2540,7 @@
     const sfol = document.getElementById('btnShowFollowers');
     if (sfol) sfol.addEventListener('click', () => openModal(`<div class="modal-head"><h3>Followers (${followerCount})</h3><button class="icon-btn" id="clFol">×</button></div>
       <div class="stack" style="gap:8px;">
-        ${[['Yasmine B.','ST'],['Rami K.','INFO'],['Lina S.','SNV'],['Meriem M.','MED'],['Karim M.','SM']].map(([n,mjCode]) => `<div class="vault-row"><strong>${n}</strong><span class="sticker st-soft">${mjCode}</span></div>`).join('')}
+        ${(state.user ? [[state.user.name, state.major]] : []).map(([n,mjCode]) => `<div class="vault-row"><strong>${n}</strong><span class="sticker st-soft">${mjCode}</span></div>`).join('')}
       </div>`));
     const sfing = document.getElementById('btnShowFollowing');
     if (sfing) sfing.addEventListener('click', () => openModal(`<div class="modal-head"><h3>Following (${state.following.length})</h3><button class="icon-btn" id="clFol">×</button></div>
@@ -2361,21 +2550,24 @@
     document.getElementById('modalContent').addEventListener('click', ev => { if (ev.target.id === 'clFol') closeModal(); }, { once: true });
 
     el.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => { state.profileTab = b.dataset.ptab; saveState(); renderProfile(); }));
+    const exPr = document.getElementById('btnExitThemePrev');
+    if (exPr) exPr.addEventListener('click', () => { _previewThemeId = null; applyTheme(); renderProfile(); toast('Exited theme preview'); });
     el.querySelectorAll('[data-equip-theme]').forEach(b => b.addEventListener('click', () => {
-      p.theme = b.dataset.equipTheme;
-      p.bannerImg = '';
-      saveState(); renderProfile();
-      const th = PROFILE_THEMES.find(x => x.id === p.theme);
-      toast(`Equipped ${th ? th.name : 'theme'}!`);
-    }));
-    el.querySelectorAll('[data-unlock-theme]').forEach(b => b.addEventListener('click', () => {
-      const tid = b.dataset.unlockTheme;
-      if (!p.unlockedThemes.includes(tid)) p.unlockedThemes.push(tid);
+      const tid = b.dataset.equipTheme;
+      const st = getThemeProgress(tid);
+      if (!st.done && !p.unlockedThemes.includes(tid)) { toast('Complete the task to unlock this theme!'); return; }
+      _previewThemeId = null;
       p.theme = tid;
       p.bannerImg = '';
-      saveState(); renderProfile();
-      const th = PROFILE_THEMES.find(x => x.id === tid);
-      toast(`🎉 Unlocked & equipped ${th ? th.name : 'theme'}!`);
+      saveState(); applyTheme(); renderProfile();
+      const th = PROFILE_THEMES.find(x => x.id === p.theme);
+      toast(`Applied ${th ? th.name : 'theme'} across the whole site!`);
+    }));
+    el.querySelectorAll('[data-preview-theme]').forEach(b => b.addEventListener('click', () => {
+      _previewThemeId = b.dataset.previewTheme;
+      applyTheme(); renderProfile();
+      const th = PROFILE_THEMES.find(x => x.id === _previewThemeId);
+      toast(`Previewing ${th ? th.name : 'theme'} (complete task to keep it!)`);
     }));
     bindCommon(el);
   }
@@ -2433,6 +2625,18 @@
             <div class="subtle">Changes here update CampusVault instantly in your view (and across all students once connected to Supabase).</div>
             <button class="btn btn-dark btn-sm" id="fsBrdBtn">📢 Send Broadcast Pop-Up</button>
             <form id="fsAnnF" class="flex gap-8"><input class="input" id="fsAnnInp" value="${esc(state.globalAnnouncement||'')}" placeholder="Pin banner on Feed..."><button class="btn btn-accent btn-sm" type="submit">Pin</button></form>
+            <hr style="border:0;border-top:1px dashed var(--border);margin:4px 0;">
+            <strong style="font-size:13px;">📣 Post News to Home (Choose Major)</strong>
+            <form id="fsNewsF" class="stack" style="gap:6px;">
+              <select class="select" id="fsNewsTarget">
+                <option value="ALL">All Majors</option>
+                ${Object.values(MAJORS).map(x => `<option value="${x.code}">${x.code} only</option>`).join('')}
+              </select>
+              <div class="flex gap-8">
+                <input class="input" id="fsNewsInp" required placeholder="Write news/update for Home page...">
+                <button class="btn btn-accent btn-sm" type="submit">Post</button>
+              </div>
+            </form>
           </div>
           <div class="card stack" style="gap:10px;">
             <div class="flex items-center justify-between"><strong style="font-size:15px;">📊 Live Analytics & Activity</strong><span class="sticker st-green">● Live</span></div>
@@ -2622,7 +2826,7 @@
     if (fsSocF) fsSocF.addEventListener('submit', e => {
       e.preventDefault();
       state.siteSocials = {
-        instagram: document.getElementById('fsSocIg').value.trim() || 'https://instagram.com/',
+        instagram: document.getElementById('fsSocIg').value.trim() || 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D',
         twitter: document.getElementById('fsSocTw').value.trim() || 'https://x.com/',
         youtube: document.getElementById('fsSocYt').value.trim() || 'https://youtube.com/',
         gmail: document.getElementById('fsSocGm').value.trim() || 'moderator@campusvault.app'
@@ -2645,6 +2849,17 @@
     document.getElementById('fsBrdBtn').addEventListener('click', () => {
       const txt = (document.getElementById('fsAnnInp').value || state.globalAnnouncement || 'New L1 exams & corrections just dropped!').trim();
       openBroadcastPopup(txt);
+    });
+    const fsNF = document.getElementById('fsNewsF');
+    if (fsNF) fsNF.addEventListener('submit', e => {
+      e.preventDefault();
+      const target = document.getElementById('fsNewsTarget').value;
+      const text = document.getElementById('fsNewsInp').value.trim();
+      if (!text) return;
+      if (!Array.isArray(state.founderUpdates)) state.founderUpdates = [];
+      state.founderUpdates.unshift({ id: 'fu' + Date.now(), target, text, time: 'Just now' });
+      state.auditLog.unshift({ time: 'Just now', actor: 'Founder', action: `Home news (${target}): ${text}` });
+      saveState(); renderAll(); toast(`Posted update to ${target === 'ALL' ? 'All Majors' : target} Home!`);
     });
     document.getElementById('fsAnnF').addEventListener('submit', e => {
       e.preventDefault();
@@ -2687,6 +2902,7 @@
         <div class="card stack">
           ${state.settingsTab === 'account' ? `
             <label class="field-label">Display Name</label><input class="input" id="setName" value="${esc(p.name)}">
+            <label class="field-label">My Major (Home Progress &amp; News)</label><select class="select" id="setMajor"><option value="" ${!state.majorChosen ? 'selected' : ''}>Not selected yet</option>${Object.values(MAJORS).map(x => `<option value="${x.code}" ${state.majorChosen && state.major === x.code ? 'selected' : ''}>${x.code} · ${esc(x.name[state.lang])}</option>`).join('')}</select>
             <label class="field-label">University</label><input class="input" id="setUniv" value="${esc(p.univ)}">
             <label class="field-label">Bio</label><textarea class="textarea" id="setBio">${esc(p.bio)}</textarea>
             <div class="flex gap-8 wrap"><button class="btn btn-accent btn-sm" id="saveSetBtn">Save Changes</button><button class="btn btn-surface btn-sm" id="btnSetVerifyId">🪪 Verify Student ID</button><button class="btn btn-surface btn-sm" id="btnResetPw">Forgot / Reset Password</button><button class="btn ${state.user ? 'btn-danger' : 'btn-dark'} btn-sm" id="btnSetAuth">${state.user ? 'Sign Out' : '→ Sign In / Create Account'}</button></div>
@@ -2754,7 +2970,7 @@
       </div>
     `;
     el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => { state.settingsTab = b.dataset.stab; renderSettings(); }));
-    const sv = document.getElementById('saveSetBtn'); if (sv) sv.addEventListener('click', () => { p.name = document.getElementById('setName').value.trim(); p.univ = document.getElementById('setUniv').value.trim(); p.bio = document.getElementById('setBio').value.trim(); saveState(); toast('Profile saved'); });
+    const sv = document.getElementById('saveSetBtn'); if (sv) sv.addEventListener('click', () => { p.name = document.getElementById('setName').value.trim(); p.univ = document.getElementById('setUniv').value.trim(); p.bio = document.getElementById('setBio').value.trim(); const sm = document.getElementById('setMajor')?.value; if (sm) { state.major = sm; state.majorChosen = true; } else { state.majorChosen = false; } saveState(); renderAll(); toast('Profile & major saved'); });
     const svid = document.getElementById('btnSetVerifyId'); if (svid) svid.addEventListener('click', openVerifyIdModal);
     const rp = document.getElementById('btnResetPw'); if (rp) rp.addEventListener('click', () => toast('Password reset link sends via Supabase Auth in production'));
     const sa = document.getElementById('btnSetAuth'); if (sa) sa.addEventListener('click', () => { if (state.user) { cvSignOut(); } else { openAuthModal(); } });
@@ -2835,28 +3051,372 @@
   // STUDY SPACE
   function startTimer() { if (timer.running) return; timer.running = true; clearInterval(timer.id); timer.id = setInterval(() => { if (timer.left > 0) { timer.left--; updateTimerUi(); } else { clearInterval(timer.id); timer.running = false; toast('Focus session complete!'); updateTimerUi(); } }, 1000); updateTimerUi(); }
   function updateTimerUi() { const s = fmtTime(timer.left); const el = document.getElementById('timerBig'); if (el) el.textContent = s; document.getElementById('miniTimerTxt').textContent = s; document.getElementById('miniTimer').classList.toggle('show', timer.running && state.view !== 'study'); }
-  function renderStudy() {
-    const el = document.getElementById('view-study');
-    const schedule = [
+  function extractYouTubeId(raw) {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+    const m1 = s.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+    if (m1) return m1[1];
+    try {
+      const u = new URL(s);
+      const v = u.searchParams.get('v');
+      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
+    } catch (_) {}
+    return '';
+  }
+
+  const STUDY_SCHEDULES = {
+    ST: [
       { day: 'Sun', slot: '08:30 – 10:00', name: 'Analyse 1', kind: 'Amphi A', modId: 'st-ana1', color: '#2563EB' },
-      { day: 'Sun', slot: '10:15 – 11:45', name: 'Physique 1', kind: 'TD · S12', modId: 'st-phy1', color: '#7C3AED' },
-      { day: 'Mon', slot: '09:00 – 10:30', name: 'Algorithmique 1', kind: 'Amphi B', modId: 'inf-asd1', color: '#F59E0B' },
+      { day: 'Sun', slot: '10:15 – 11:45', name: 'Physique 1', kind: 'TD · S12', modId: 'st-phy1', color: '#2563EB' },
+      { day: 'Mon', slot: '09:00 – 10:30', name: 'Algèbre 1', kind: 'Amphi B', modId: 'st-alg1', color: '#2563EB' },
       { day: 'Tue', slot: '13:30 – 15:00', name: 'Chimie 1', kind: 'TP Lab 3', modId: 'st-chi1', color: '#16A34A' },
       { day: 'Wed', slot: '08:30 – 10:00', name: 'Analyse 1', kind: 'TD · S04', modId: 'st-ana1', color: '#2563EB' },
-      { day: 'Thu', slot: '10:15 – 11:45', name: 'Physique 1', kind: 'Amphi A', modId: 'st-phy1', color: '#7C3AED' }
-    ];
-    el.innerHTML = `<div class="grid-2"><div class="card" style="text-align:center;padding:28px;"><div class="pill-row" style="justify-content:center;"><button class="chip ${timer.mode==='focus'?'active':''}" data-tm="focus">Focus 25m</button><button class="chip ${timer.mode==='break'?'active':''}" data-tm="break">Break 5m</button></div><div class="timer-display" id="timerBig">${fmtTime(timer.left)}</div><div class="flex gap-8" style="justify-content:center;"><button class="btn btn-accent" id="btnTTog">${timer.running?'Pause':'Start Focus'}</button><button class="btn btn-surface" id="btnTRes">Reset</button></div></div><div class="stack"><div class="card"><strong>Today’s Study List</strong><form class="flex gap-8 mt-8 mb-12" id="todoForm"><input class="input" id="todoInp" placeholder="Add a study task..."><button class="btn btn-dark btn-sm" type="submit">Add</button></form><div class="stack" style="gap:7px;">${state.todos.map(td => `<label class="check-item ${td.done?'done':''}"><input type="checkbox" ${td.done?'checked':''} data-td="${td.id}"><span>${esc(td.text)}</span></label>`).join('')}</div></div><div class="card"><label class="field-label">Scratchpad</label><textarea class="textarea" id="scratchBox">${esc(state.scratch)}</textarea></div></div></div>
-    <div class="card mt-16">
-      <div class="flex items-center justify-between wrap gap-8 mb-12"><div><strong style="font-size:15px;">🗓 Pinned L1 Timetable</strong><div class="subtle">Tap any class to open its module notes & PDFs</div></div><span class="sticker st-soft">Sun – Thu</span></div>
-      <div class="grid-3">${schedule.map(s => `<button type="button" class="vault-row" style="border-inline-start:5px solid ${s.color};text-align:start;" data-tt-mod="${s.modId}"><div><strong style="font-size:13.5px;">${s.day} · ${esc(s.name)}</strong><div class="subtle">${s.slot} · ${esc(s.kind)}</div></div><span class="sticker st-soft">Open →</span></button>`).join('')}</div>
-    </div>`;
+      { day: 'Thu', slot: '10:15 – 11:45', name: 'Physique 1', kind: 'Amphi A', modId: 'st-phy1', color: '#2563EB' }
+    ],
+    SM: [
+      { day: 'Sun', slot: '08:30 – 10:00', name: 'Analyse 1 (SM)', kind: 'Amphi C', modId: 'sm-ana1', color: '#7C3AED' },
+      { day: 'Mon', slot: '10:15 – 11:45', name: 'Chimie 1 (SM)', kind: 'TD · S08', modId: 'sm-chi1', color: '#7C3AED' },
+      { day: 'Tue', slot: '09:00 – 10:30', name: 'Physique 1 (SM)', kind: 'TP Lab 2', modId: 'sm-phy1', color: '#7C3AED' },
+      { day: 'Wed', slot: '13:30 – 15:00', name: 'Algèbre 1 (SM)', kind: 'Amphi C', modId: 'sm-alg1', color: '#7C3AED' }
+    ],
+    SNV: [
+      { day: 'Sun', slot: '08:30 – 10:00', name: 'Biologie Cellulaire', kind: 'Amphi Bio', modId: 'snv-bio1', color: '#16A34A' },
+      { day: 'Mon', slot: '10:15 – 11:45', name: 'Chimie Générale', kind: 'TP Lab 5', modId: 'snv-chi1', color: '#16A34A' },
+      { day: 'Tue', slot: '09:00 – 10:30', name: 'Géologie', kind: 'TD · S02', modId: 'snv-geo1', color: '#16A34A' },
+      { day: 'Thu', slot: '13:30 – 15:00', name: 'Mathématiques', kind: 'Amphi Bio', modId: 'snv-mat1', color: '#16A34A' }
+    ],
+    INFO: [
+      { day: 'Sun', slot: '08:30 – 10:00', name: 'Algorithmique 1', kind: 'Amphi Info', modId: 'inf-asd1', color: '#F59E0B' },
+      { day: 'Mon', slot: '10:15 – 11:45', name: 'Analyse 1', kind: 'TD · S11', modId: 'inf-ana1', color: '#F59E0B' },
+      { day: 'Tue', slot: '13:30 – 15:00', name: 'Structure Machine 1', kind: 'TP Info 2', modId: 'inf-sm1', color: '#F59E0B' },
+      { day: 'Wed', slot: '09:00 – 10:30', name: 'Algèbre 1', kind: 'Amphi Info', modId: 'inf-alg1', color: '#F59E0B' }
+    ],
+    MED: [
+      { day: 'Sun', slot: '08:00 – 10:00', name: 'Anatomie 1', kind: 'Amphi Med', modId: 'med-ana1', color: '#E11D48' },
+      { day: 'Mon', slot: '10:15 – 12:15', name: 'Cytologie', kind: 'TP Lab 1', modId: 'med-cyt1', color: '#E11D48' },
+      { day: 'Tue', slot: '08:30 – 10:30', name: 'Biochimie', kind: 'Amphi Med', modId: 'med-bio1', color: '#E11D48' },
+      { day: 'Thu', slot: '13:30 – 15:30', name: 'Biophysique', kind: 'TD · M03', modId: 'med-bph1', color: '#E11D48' }
+    ]
+  };
+
+  const STUDY_YT_LIBRARY = [
+    { id: 'p7nf1xicHZQ', title: 'Analyse 1 | Suites Numériques (partie 1)', channel: 'Ali Batlamouss', majors: ['ST', 'SM', 'INFO'], topic: 'Analyse 1' },
+    { id: 'U4M8tN5z4Hs', title: 'Analyse 1 (S1) : Les suites numériques (Définitions)', channel: 'Exo Maroc', majors: ['ST', 'SM', 'INFO'], topic: 'Analyse 1' },
+    { id: '3zR5HA08dZU', title: 'Mécanique du point — Ch. 1 Rappels mathématiques', channel: 'Be In Sciences', majors: ['ST', 'SM'], topic: 'Physique 1' },
+    { id: 'FJSKKi96C1U', title: 'Résumé Mécanique du point matériel S1', channel: 'MEHDI.ma20', majors: ['ST', 'SM'], topic: 'Physique 1' },
+    { id: '_V-LL8ijgzs', title: 'Atomistique Ch. 1 : Structure de l’atome', channel: 'Exo Maroc', majors: ['ST', 'SM', 'SNV'], topic: 'Chimie 1' },
+    { id: 'gIyFucOxPEA', title: 'Chimie 1 — Atomistique | Radioactivité (Part 1)', channel: 'Nouar Kamel', majors: ['ST', 'SM'], topic: 'Chimie 1' },
+    { id: 'IGzk4qik-ps', title: 'Algèbre 1 : Logique Mathématique (Propositions)', channel: 'Asma Kefkef', majors: ['ST', 'SM', 'INFO'], topic: 'Algèbre 1' },
+    { id: 'dMgM7U1MlOc', title: 'Algèbre 1 : Ensembles, applications et relations', channel: 'Infinity Math', majors: ['ST', 'SM', 'INFO'], topic: 'Algèbre 1' },
+    { id: '9rhrKMgvgrQ', title: 'Introduction à l’algorithmique & programmation C', channel: 'TechWall', majors: ['INFO', 'ST'], topic: 'Algorithmique' },
+    { id: 'IbzgaEvTY90', title: 'TP 1 : ASD 1 — Premier programme en C (Dev-C++)', channel: 'Orkia Derkaoui', majors: ['INFO'], topic: 'Algorithmique' },
+    { id: 'f_d0P2vXRRA', title: 'Structure Machine 1 : Représentation de l’information', channel: 'Amar Kateb', majors: ['INFO'], topic: 'Structure Machine' },
+    { id: 'tba9elW2DaU', title: 'Biologie Cellulaire #01 (1st Year SNV)', channel: 'SNV Course', majors: ['SNV', 'MED'], topic: 'Biologie' },
+    { id: '_v3i1mkwJAQ', title: 'Cytologie : Organisation générale de la cellule (Part 1)', channel: 'Cytologie DZ', majors: ['SNV', 'MED'], topic: 'Cytologie' },
+    { id: 'kBFJ1IdYV2k', title: 'Cytologie : Organisation générale de la cellule (Part 2)', channel: 'Cytologie DZ', majors: ['SNV', 'MED'], topic: 'Cytologie' },
+    { id: 'DdqSVURWJbc', title: 'Anatomie générale : Cours d’ostéologie générale', channel: 'Olivier Trost', majors: ['MED'], topic: 'Anatomie' },
+    { id: 'Dzqp7SuD0Ys', title: 'Biochimie Structurale — Episode 1 (Introduction)', channel: 'Prof Feynbert', majors: ['MED', 'SNV'], topic: 'Biochimie' },
+    { id: '8OLYsp3xC7s', title: 'Biochimie Structurale — Protéines & Enzymes', channel: 'Prof Feynbert', majors: ['MED', 'SNV'], topic: 'Biochimie' }
+  ];
+
+  const STUDY_YT_TOPICS = {
+    ST: ['All', 'Analyse 1', 'Physique 1', 'Chimie 1', 'Algèbre 1'],
+    SM: ['All', 'Analyse 1', 'Physique 1', 'Chimie 1', 'Algèbre 1'],
+    SNV: ['All', 'Biologie', 'Cytologie', 'Chimie 1', 'Biochimie'],
+    INFO: ['All', 'Algorithmique', 'Structure Machine', 'Analyse 1', 'Algèbre 1'],
+    MED: ['All', 'Anatomie', 'Cytologie', 'Biochimie', 'Biologie']
+  };
+
+  function renderStudy() {
+    const el = document.getElementById('view-study');
+    const hasMaj = !!state.majorChosen;
+    const m = mj();
+    const majorKey = STUDY_SCHEDULES[m.code] ? m.code : 'ST';
+    const schedule = STUDY_SCHEDULES[majorKey];
+    const topics = STUDY_YT_TOPICS[majorKey] || STUDY_YT_TOPICS.ST;
+    const savedItems = (state.savedRes || []).map(id => state.resources.find(x => x.id === id)).filter(Boolean);
+    if (!state.studyVideos) state.studyVideos = [];
+    if (!state.studyYtTopic) state.studyYtTopic = 'All';
+    if (typeof state.studyYtSearch !== 'string') state.studyYtSearch = '';
+    const activeYtId = state.activeStudyYtId || '';
+    const q = state.studyYtSearch.trim().toLowerCase();
+
+    const filteredVideos = STUDY_YT_LIBRARY.filter(v => {
+      const topicMatch = state.studyYtTopic === 'All' || v.topic === state.studyYtTopic;
+      if (q) {
+        return v.title.toLowerCase().includes(q) || v.topic.toLowerCase().includes(q) || v.channel.toLowerCase().includes(q) || v.majors.some(mjCode => mjCode.toLowerCase() === q);
+      }
+      const majorMatch = v.majors.includes(majorKey);
+      return topicMatch && (state.studyYtTopic !== 'All' || majorMatch);
+    });
+
+    const activeVideoObj = STUDY_YT_LIBRARY.find(v => v.id === activeYtId) || state.studyVideos.find(v => v.id === activeYtId);
+
+    el.innerHTML = `
+      <div class="card mb-12" style="background:${hasMaj ? 'var(--surface)' : 'var(--amber-soft)'};border-inline-start:6px solid ${hasMaj ? m.color : '#D97706'};">
+        <div class="flex items-center justify-between wrap gap-8">
+          <div>
+            <div class="flex items-center gap-8 wrap">
+              <strong style="font-size:18px;">⏱ Study Space</strong>
+              <span class="sticker" style="background:${m.color};color:#fff;">${hasMaj ? esc(m.code) + ' · L1' : 'No Major Selected'}</span>
+            </div>
+            <div class="subtle">${hasMaj ? 'Tailored to ' + esc(m.name[state.lang]) + ' — timer, saved PDFs, and in-site YouTube study player.' : 'Choose your major in Settings to customize your timetable & study videos.'}</div>
+          </div>
+          ${!hasMaj ? `<button type="button" class="btn btn-dark btn-sm" data-nav="settings">Choose Major →</button>` : `<button type="button" class="btn btn-surface btn-sm" data-open-major="${esc(m.code)}">Open ${esc(m.code)} Modules</button>`}
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="text-align:center;padding:24px;">
+          <div class="pill-row" style="justify-content:center;">
+            <button class="chip ${timer.mode==='focus'?'active':''}" data-tm="focus">Focus 25m</button>
+            <button class="chip ${timer.mode==='break'?'active':''}" data-tm="break">Break 5m</button>
+          </div>
+          <div class="timer-display" id="timerBig">${fmtTime(timer.left)}</div>
+          <div class="flex gap-8" style="justify-content:center;">
+            <button class="btn btn-accent" id="btnTTog">${timer.running?'Pause':'Start Focus'}</button>
+            <button class="btn btn-surface" id="btnTRes">Reset</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex items-center justify-between wrap gap-8 mb-8">
+            <strong style="font-size:15px;">🔖 Your Saved PDFs (${savedItems.length})</strong>
+            <button type="button" class="link-btn" data-nav="vault">Save more →</button>
+          </div>
+          <div class="stack" style="gap:7px;max-height:220px;overflow-y:auto;">
+            ${savedItems.length ? savedItems.map(r => `<button type="button" class="vault-row" style="text-align:start;" data-prev-res="${r.id}">
+              <div><strong style="font-size:13px;">${esc(r.title)}</strong><div class="subtle">${esc(r.major)} · ${esc(r.type)}</div></div>
+              <span class="sticker st-dark">Read</span>
+            </button>`).join('') : `<div class="subtle" style="padding:12px 0;">No saved PDFs yet — open Vault and tap 🔖 on any exam or TD to use it right here while studying.</div>`}
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-16" style="background:var(--accent-soft);border-color:var(--border);">
+        ${(() => {
+          if (!state.studyRoom) state.studyRoom = { id: 'CV-' + Math.floor(1000 + Math.random()*9000), host: state.user?.name || state.profile.name || 'You', muted: false, members: [] };
+          const sr = state.studyRoom;
+          const roomLink = window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(sr.id);
+          return `
+            <div class="flex items-center justify-between wrap gap-8 mb-8">
+              <div>
+                <div class="flex items-center gap-8 wrap">
+                  <strong style="font-size:15px;">👥 Study Room &amp; Co-Watch</strong>
+                  <span class="sticker st-dark">👑 Host: ${esc(sr.host)}</span>
+                  <span class="sticker st-soft">Room ${esc(sr.id)}</span>
+                </div>
+                <div class="subtle">Invite friends or a group to study &amp; watch videos together. Host can kick anyone; anyone can mute themselves.</div>
+              </div>
+              <div class="flex gap-6 wrap">
+                <button type="button" class="btn btn-sm" style="background:${sr.muted ? '#F59E0B' : 'var(--surface)'};color:${sr.muted ? '#1A1816' : 'var(--text)'};" id="btnSrMute">${sr.muted ? '🔇 Muted (Tap to Unmute)' : '🎤 Mute Myself'}</button>
+                <button type="button" class="btn btn-surface btn-sm" id="btnSrCopy">🔗 Copy Invite</button>
+              </div>
+            </div>
+            <form id="srInviteForm" class="flex gap-8 wrap mb-10">
+              <input class="input" id="srInviteInp" style="flex:1;min-width:180px;" placeholder="Invite friend by @username or name...">
+              <button class="btn btn-accent btn-sm" type="submit">+ Invite</button>
+            </form>
+            <div class="flex gap-8 wrap">
+              <span class="sticker st-green">👑 ${esc(state.user?.name || state.profile.name || 'You')} (You) · ${sr.muted ? '🔇 Muted' : '🎤 Live'}</span>
+              ${(sr.members || []).map((mem, idx) => `<span class="sticker st-soft" style="gap:6px;">
+                👤 ${esc(mem)}
+                <button type="button" style="border:0;background:transparent;color:#E11D48;font-weight:900;cursor:pointer;padding:0 2px;" data-sr-kick="${idx}" title="Kick from Study Room">✕</button>
+              </span>`).join('') || `<span class="subtle" style="font-size:12px;">No friends in the room yet — invite someone above or tap <strong>⏱ Study</strong> inside any DM/Group!</span>`}
+            </div>
+          `;
+        })()}
+      </div>
+
+      <div class="card mt-16">
+        <div class="flex items-center justify-between wrap gap-8 mb-8">
+          <div>
+            <strong style="font-size:15px;">▶ Watch Study Videos Inside CampusVault</strong>
+            <div class="subtle">Search or tap a topic below to pick a video — it plays right here without leaving the site</div>
+          </div>
+          ${activeYtId ? `<button type="button" class="btn btn-surface btn-sm" id="btnClearYt">✕ Close Player</button>` : ''}
+        </div>
+
+        <form id="studyYtForm" class="flex gap-8 wrap mb-12">
+          <input class="input" id="studyYtInput" style="flex:1;min-width:200px;" value="${esc(state.studyYtSearch)}" placeholder="Search videos (e.g. Analyse, Chimie, C) OR paste a YouTube link...">
+          <button class="btn btn-accent btn-sm" type="submit">Search / Play</button>
+          <button class="btn btn-surface btn-sm" type="button" id="btnSaveYt">🔖 Save</button>
+        </form>
+
+        <div class="pill-row mb-12">
+          ${topics.map(tp => `<button type="button" class="chip ${state.studyYtTopic === tp && !q ? 'active' : ''}" data-yt-topic="${esc(tp)}">${esc(tp)}</button>`).join('')}
+        </div>
+
+        ${activeYtId ? `<div class="mb-12">
+          <div style="position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:1.5px solid var(--border);background:#000;">
+            <iframe src="https://www.youtube-nocookie.com/embed/${esc(activeYtId)}?autoplay=1&rel=0" style="width:100%;height:100%;border:0;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+          <div class="flex items-center justify-between wrap gap-8 mt-8">
+            <strong style="font-size:13.5px;">${activeVideoObj ? esc(activeVideoObj.title) : 'Now Playing (' + esc(activeYtId) + ')'}</strong>
+            <span class="sticker st-green">Playing inside CampusVault</span>
+          </div>
+        </div>` : ''}
+
+        <div class="grid-3" style="gap:10px;">
+          ${filteredVideos.length ? filteredVideos.map(v => `<button type="button" class="card card-click" style="padding:0;overflow:hidden;text-align:start;${activeYtId === v.id ? 'border-color:var(--accent);box-shadow:0 3px 0 var(--accent);' : ''}" data-play-yt="${esc(v.id)}">
+            <div style="position:relative;aspect-ratio:16/9;background:#111;overflow:hidden;">
+              <img src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="${esc(v.title)}" style="width:100%;height:100%;object-fit:cover;display:block;">
+              <span style="position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.22);color:#fff;font-size:26px;">▶</span>
+              <span class="sticker st-dark" style="position:absolute;bottom:6px;inset-inline-start:6px;font-size:10px;padding:2px 6px;">${esc(v.topic)}</span>
+            </div>
+            <div style="padding:9px 10px;">
+              <div style="font-weight:800;font-size:12.5px;line-height:1.3;">${esc(v.title)}</div>
+              <div class="subtle" style="font-size:11px;margin-top:3px;">${esc(v.channel)}</div>
+            </div>
+          </button>`).join('') : `<div class="card-flat subtle" style="grid-column:1/-1;text-align:center;">No saved lecture matches “${esc(state.studyYtSearch)}” — paste any YouTube video link in the box above to watch it right here!</div>`}
+        </div>
+
+        ${state.studyVideos.length ? `<div class="mt-12"><div class="subtle mb-6"><strong>Your Saved Videos</strong></div><div class="stack" style="gap:6px;">
+          ${state.studyVideos.map((v, idx) => `<div class="vault-row" style="padding:8px 12px;">
+            <button type="button" class="link-btn" style="text-align:start;flex:1;" data-play-yt="${esc(v.id)}">▶ ${esc(v.title)}</button>
+            <button type="button" class="btn btn-surface btn-sm" data-del-yt="${idx}">✕</button>
+          </div>`).join('')}
+        </div></div>` : ''}
+      </div>
+
+      <div class="grid-2 mt-16">
+        <div class="card">
+          ${(() => {
+            const doneCnt = (state.todos || []).filter(x => x.done).length;
+            const totCnt = (state.todos || []).length;
+            const pct = totCnt ? Math.round((doneCnt / totCnt) * 100) : 0;
+            return `
+              <div class="flex items-center justify-between wrap gap-8 mb-6">
+                <strong>✅ Study Checklists</strong>
+                <div class="flex items-center gap-6">
+                  <span class="sticker st-soft">${doneCnt} / ${totCnt} done (${pct}%)</span>
+                  ${doneCnt ? `<button type="button" class="btn btn-surface btn-sm" style="padding:2px 8px;font-size:11px;" id="btnClearDone">Clear done</button>` : ''}
+                </div>
+              </div>
+              <div style="height:7px;background:var(--bg);border:1.5px solid var(--border);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+                <div style="height:100%;width:${pct}%;background:#16A34A;transition:width .25s;"></div>
+              </div>
+              <form class="flex gap-6 wrap mb-12" id="todoForm">
+                <input class="input" id="todoInp" style="flex:1;min-width:140px;" placeholder="Add checklist task (e.g. Finish TD 2)...">
+                <select class="select" id="todoTag" style="width:auto;padding:6px 8px;font-size:12px;">
+                  <option>TD</option><option>Lecture</option><option>Revision</option><option>Exam</option>
+                </select>
+                <button class="btn btn-dark btn-sm" type="submit">Add</button>
+              </form>
+              <div class="stack" style="gap:7px;">
+                ${(state.todos || []).length ? state.todos.map(td => `<div class="check-item ${td.done?'done':''}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;cursor:pointer;">
+                    <input type="checkbox" ${td.done?'checked':''} data-td="${td.id}">
+                    <span style="flex:1;">${esc(td.text)}</span>
+                  </label>
+                  ${td.tag ? `<span class="sticker st-soft" style="font-size:10px;padding:1px 6px;">${esc(td.tag)}</span>` : ''}
+                  <button type="button" class="btn btn-surface btn-sm" style="padding:1px 6px;font-size:11px;" data-del-td="${td.id}">✕</button>
+                </div>`).join('') : `<div class="subtle" style="text-align:center;padding:10px;">No checklist tasks yet — add your first goal above!</div>`}
+              </div>
+            `;
+          })()}
+        </div>
+        <div class="card">
+          <label class="field-label">Scratchpad</label>
+          <textarea class="textarea" id="scratchBox" style="min-height:140px;">${esc(state.scratch)}</textarea>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="flex items-center justify-between wrap gap-8 mb-12">
+          <div><strong style="font-size:15px;">🗓 Pinned ${esc(m.code)} L1 Timetable</strong><div class="subtle">Tap any class to open its module notes &amp; PDFs</div></div>
+          <span class="sticker st-soft">Sun – Thu</span>
+        </div>
+        <div class="grid-3">${schedule.map(s => `<button type="button" class="vault-row" style="border-inline-start:5px solid ${s.color};text-align:start;" data-tt-mod="${s.modId}"><div><strong style="font-size:13.5px;">${s.day} · ${esc(s.name)}</strong><div class="subtle">${s.slot} · ${esc(s.kind)}</div></div><span class="sticker st-soft">Open →</span></button>`).join('')}</div>
+      </div>
+    `;
+
     el.querySelectorAll('[data-tm]').forEach(b => b.addEventListener('click', () => { clearInterval(timer.id); timer.running = false; timer.mode = b.dataset.tm; timer.total = timer.mode === 'focus' ? 1500 : 300; timer.left = timer.total; renderStudy(); renderSupport(); renderSearchPage(); updateTimerUi(); }));
     document.getElementById('btnTTog').addEventListener('click', () => { if (timer.running) { clearInterval(timer.id); timer.running = false; } else startTimer(); renderStudy(); renderSupport(); renderSearchPage(); updateTimerUi(); });
     document.getElementById('btnTRes').addEventListener('click', () => { clearInterval(timer.id); timer.running = false; timer.left = timer.total; renderStudy(); renderSupport(); renderSearchPage(); updateTimerUi(); });
-    document.getElementById('todoForm').addEventListener('submit', e => { e.preventDefault(); const v = document.getElementById('todoInp').value.trim(); if (!v) return; state.todos.push({ id: 't'+Date.now(), text: v, done: false }); saveState(); renderStudy(); });
+    document.getElementById('todoForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const v = document.getElementById('todoInp').value.trim();
+      if (!v) return;
+      const tag = document.getElementById('todoTag').value;
+      state.todos.push({ id: 't'+Date.now(), text: v, tag, done: false });
+      saveState(); renderStudy();
+    });
+    el.querySelectorAll('[data-del-td]').forEach(b => b.addEventListener('click', () => {
+      state.todos = state.todos.filter(x => x.id !== b.dataset.delTd);
+      saveState(); renderStudy();
+    }));
+    const clDone = document.getElementById('btnClearDone');
+    if (clDone) clDone.addEventListener('click', () => {
+      state.todos = state.todos.filter(x => !x.done);
+      saveState(); renderStudy(); toast('Cleared completed tasks');
+    });
     el.querySelectorAll('[data-td]').forEach(cb => cb.addEventListener('change', () => { const it = state.todos.find(x => x.id === cb.dataset.td); if (it) it.done = cb.checked; saveState(); renderStudy(); }));
     document.getElementById('scratchBox').addEventListener('input', e => { state.scratch = e.target.value; saveState(); });
     el.querySelectorAll('[data-tt-mod]').forEach(b => b.addEventListener('click', () => openModulePage(b.dataset.ttMod)));
+
+    el.querySelectorAll('[data-yt-topic]').forEach(b => b.addEventListener('click', () => {
+      state.studyYtTopic = b.dataset.ytTopic;
+      state.studyYtSearch = '';
+      renderStudy();
+    }));
+
+    const ytForm = document.getElementById('studyYtForm');
+    if (ytForm) ytForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const raw = document.getElementById('studyYtInput').value.trim();
+      const vid = extractYouTubeId(raw);
+      if (vid) {
+        state.activeStudyYtId = vid;
+        state.studyYtSearch = '';
+        saveState(); renderStudy();
+        toast('Playing video right inside Study Space!');
+      } else {
+        state.studyYtSearch = raw;
+        renderStudy();
+      }
+    });
+    const saveYt = document.getElementById('btnSaveYt');
+    if (saveYt) saveYt.addEventListener('click', () => {
+      const raw = document.getElementById('studyYtInput').value.trim();
+      const vid = extractYouTubeId(raw) || state.activeStudyYtId;
+      if (!vid) { toast('Select a video or paste a YouTube link first'); return; }
+      const found = STUDY_YT_LIBRARY.find(v => v.id === vid);
+      if (!state.studyVideos.some(v => v.id === vid)) {
+        state.studyVideos.unshift({ id: vid, title: found ? found.title : m.code + ' Study Video (' + vid + ')' });
+        saveState(); renderStudy(); toast('Saved to Your Saved Videos!');
+      } else {
+        toast('Already saved!');
+      }
+    });
+    const clrYt = document.getElementById('btnClearYt');
+    if (clrYt) clrYt.addEventListener('click', () => { state.activeStudyYtId = ''; saveState(); renderStudy(); });
+    el.querySelectorAll('[data-play-yt]').forEach(b => b.addEventListener('click', () => { state.activeStudyYtId = b.dataset.playYt; saveState(); renderStudy(); }));
+    el.querySelectorAll('[data-del-yt]').forEach(b => b.addEventListener('click', () => { state.studyVideos.splice(Number(b.dataset.delYt), 1); saveState(); renderStudy(); }));
+    const srMute = document.getElementById('btnSrMute');
+    if (srMute) srMute.addEventListener('click', () => {
+      state.studyRoom.muted = !state.studyRoom.muted;
+      saveState(); renderStudy(); toast(state.studyRoom.muted ? 'Your mic is muted' : 'Your mic is unmuted');
+    });
+    const srCopy = document.getElementById('btnSrCopy');
+    if (srCopy) srCopy.addEventListener('click', () => {
+      const link = window.location.origin + window.location.pathname + '?room=' + encodeURIComponent(state.studyRoom.id);
+      navigator.clipboard?.writeText(link).then(() => toast('Study Room invite link copied!')).catch(() => toast(link));
+    });
+    const srForm = document.getElementById('srInviteForm');
+    if (srForm) srForm.addEventListener('submit', e => {
+      e.preventDefault();
+      const v = document.getElementById('srInviteInp').value.trim();
+      if (!v) return;
+      if (!state.studyRoom.members.includes(v)) state.studyRoom.members.push(v);
+      saveState(); renderStudy(); toast('Invited ' + v + ' to your Study Room!');
+    });
+    el.querySelectorAll('[data-sr-kick]').forEach(b => b.addEventListener('click', () => {
+      const removed = state.studyRoom.members.splice(Number(b.dataset.srKick), 1);
+      saveState(); renderStudy(); toast('Removed ' + (removed[0] || 'member') + ' from Study Room');
+    }));
+    bindCommon(el);
   }
 
   
@@ -2907,7 +3467,7 @@
             <strong style="font-size:14px;">Social Media &amp; Direct Moderator Email</strong>
             <div class="subtle">Need help fast or want to follow campus updates?</div>
             <div class="flex gap-8 wrap">
-              <a class="btn btn-surface btn-sm" href="${esc((state.siteSocials||{}).instagram || 'https://instagram.com/')}" target="_blank" rel="noopener">📸 Instagram</a>
+              <a class="btn btn-surface btn-sm" href="${esc((state.siteSocials||{}).instagram || 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D')}" target="_blank" rel="noopener">📸 Instagram</a>
               <a class="btn btn-surface btn-sm" href="${esc((state.siteSocials||{}).twitter || 'https://x.com/')}" target="_blank" rel="noopener">𝕏 X / Twitter</a>
               <a class="btn btn-surface btn-sm" href="${esc((state.siteSocials||{}).youtube || 'https://youtube.com/')}" target="_blank" rel="noopener">▶️ YouTube</a>
               <a class="btn btn-accent btn-sm" href="mailto:${esc((state.siteSocials||{}).gmail || 'moderator@campusvault.app')}">✉️ Email Moderator</a>
@@ -2921,7 +3481,7 @@
               <div class="flex items-center gap-10">
                 <span class="avatar" style="background:#1A1816;">A</span>
                 <div>
-                  <div class="flex items-center gap-6 wrap"><strong>Admin Sara</strong><span class="sticker st-blue">Campus Admin</span><span class="subtle">#${esc(active.id)}</span></div>
+                  <div class="flex items-center gap-6 wrap"><strong>CampusVault Support</strong><span class="sticker st-blue">Campus Admin</span><span class="subtle">#${esc(active.id)}</span></div>
                   <div class="subtle">Active now · ${esc(active.subject)}</div>
                 </div>
               </div>
@@ -2930,7 +3490,7 @@
             <div class="dm-msgs" style="max-height:390px;">
               ${active.msgs.map(m => `<div class="bubble-wrap ${m.from==='me'?'me':'them'}">
                 <div class="bubble ${m.from==='me'?'me':'them'}">${esc(m.text)}</div>
-                <span class="subtle">${m.from==='admin'?'Admin Sara · ':''}${esc(m.time)}</span>
+                <span class="subtle">${m.from==='admin'?'CampusVault Support · ':''}${esc(m.time)}</span>
               </div>`).join('')}
             </div>
             <div style="padding:8px 12px 0;display:flex;gap:6px;flex-wrap:wrap;">
@@ -2940,7 +3500,7 @@
             </div>
             <form class="dm-compose" id="tkReplyForm" style="border-top:none;">
               <div class="flex gap-8">
-                <input class="input" id="tkReplyInp" placeholder="Message Admin Sara about #${esc(active.id)}...">
+                <input class="input" id="tkReplyInp" placeholder="Message CampusVault Support about #${esc(active.id)}...">
                 <button class="btn btn-accent btn-sm" type="submit">Send</button>
               </div>
             </form>
@@ -3004,13 +3564,7 @@
   let searchTab = 'all';
   function renderSearchPage() {
     const q = searchQuery.trim().toLowerCase();
-    const PEOPLE = [
-      { name: 'Yasmine B.', handle: '@yasmine_st', major: 'ST', info: '19 shared PDFs · 21d streak' },
-      { name: 'Karim M.', handle: '@karim_sm', major: 'SM', info: 'Physics & Chemistry notes' },
-      { name: 'Rami K.', handle: '@rami_info', major: 'INFO', info: 'C & Algorithms helper' },
-      { name: 'Lina S.', handle: '@lina_snv', major: 'SNV', info: 'Biology diagrams & QCMs' },
-      { name: 'Meriem M.', handle: '@meriem_med', major: 'MED', info: 'Anatomie QCM banks' }
-    ];
+    const PEOPLE = state.user ? [{ name: state.user.name, handle: state.profile?.handle || '@student', major: state.major, info: (state.user.role === 'founder' ? 'Founder' : 'Student') }] : [];
     const majorHits = Object.values(MAJORS).filter(m => !q || (m.code + m.name.en + m.name.fr).toLowerCase().includes(q));
     const modHits = Object.values(MAJORS).flatMap(m => m.modules.map(mod => ({ mod, major: m }))).filter(x => !q || (x.mod.name + x.major.code).toLowerCase().includes(q)).slice(0, 6);
     const peopleHits = PEOPLE.filter(p => !q || (p.name + p.handle + p.major + p.info).toLowerCase().includes(q));
@@ -3032,7 +3586,7 @@
         </div>
         <div class="flex items-center gap-6 wrap">
           <span class="subtle">Try:</span>
-          ${['Analyse','ST','Yasmine','Physique','Exam','QCM'].map(t => `<button class="chip" data-sr-rec="${t}">${t}</button>`).join('')}
+          ${['Analyse','ST','Chimie','Physique','Exam','QCM'].map(t => `<button class="chip" data-sr-rec="${t}">${t}</button>`).join('')}
         </div>
       </div>
       <div class="pill-row mb-12">
@@ -3064,15 +3618,7 @@
     applyTheme(); renderNav(); renderHome(); renderMajors(); renderMajorDetail(); renderModuleDetail(); renderVault(); renderFeed(); renderQa(); renderCommunities(); renderMessages(); renderNotifications(); renderCollections(); renderProfile(); renderSettings(); renderFounderStudio(); renderCalc(); renderStudy(); renderSupport(); renderSearchPage(); updateTimerUi(); applyLangPhrases();
   }
 
-  const PEER_PROFILES = {
-    'Yasmine B.': { name: 'Yasmine B.', handle: '@yasmine_st', major: 'ST', univ: 'Université de Béjaïa', bio: 'L1 ST student sharing clean Analyse 1 & Physique 1 summary sheets. Always down for library study sessions!', followers: 248, following: 112, streak: '21-Day Streak', badge: 'Top Helper', isPrivate: false, theme: 'anime' },
-    'Rami K.': { name: 'Rami K.', handle: '@rami_info', major: 'INFO', univ: 'Université de Béjaïa', bio: 'C pointers, trace tables, and Algorithmique 1 survivor. Building tiny tools between TPs.', followers: 184, following: 76, streak: '18-Day Streak', badge: 'Code Wizard', isPrivate: false, theme: 'midnight' },
-    'Lina S.': { name: 'Lina S.', handle: '@lina_snv', major: 'SNV', univ: 'Université de Béjaïa', bio: 'Hand-drawn Biologie Cellulaire diagrams & quiet 2nd floor library club.', followers: 132, following: 94, streak: '15-Day Streak', badge: 'Bio Artist', isPrivate: false, theme: 'emerald' },
-    'Meriem M.': { name: 'Meriem M.', handle: '@meriem_med', major: 'MED', univ: 'Université de Béjaïa', bio: '120 Anatomie QCMs a day keeps the rattrapage away. Sharing high-yield revision sheets.', followers: 310, following: 68, streak: '19-Day Streak', badge: 'QCM Queen', isPrivate: false, theme: 'hollow' },
-    'Karim M.': { name: 'Karim M.', handle: '@karim_sm', major: 'SM', univ: 'Université de Béjaïa', bio: 'Private study account — follow request required to view my notes & reposts.', followers: 57, following: 41, streak: '9-Day Streak', badge: 'Vault Saver', isPrivate: true, theme: 'tomjerry' },
-    'Nabil T.': { name: 'Nabil T.', handle: '@nabil_maths', major: 'ST', univ: 'Université de Béjaïa', bio: 'TD sheets & Rolle/TAF proof breakdowns for L1 ST.', followers: 93, following: 54, streak: '11-Day Streak', badge: 'Math Helper', isPrivate: false, theme: 'classic' },
-    'Sami B.': { name: 'Sami B.', handle: '@sami_algo', major: 'INFO', univ: 'Université de Béjaïa', bio: 'Helping L1s debug C loops, arrays, and VAR parameters.', followers: 121, following: 63, streak: '14-Day Streak', badge: 'Q&A Master', isPrivate: false, theme: 'classic' }
-  };
+  const PEER_PROFILES = {};
 
   function verBadge(name) {
     const lbl = state.verifiedUsers && state.verifiedUsers[name];
@@ -3116,33 +3662,60 @@
   }
 
   function openBuyAdModal() {
-    openModal(`<div class="modal-head"><h3>📣 Advertise on CampusVault</h3><button class="icon-btn" id="clAd">×</button></div>
-      <p class="muted" style="margin:0 0 12px;font-size:13px;">Promote your website, student club, printing shop, or course to L1 students. Online payment connects via Stripe / BaridiMob when live.</p>
+    const isMod = state.user?.role === 'founder' || state.user?.role === 'admin';
+    const modEmail = (state.siteSocials && state.siteSocials.gmail) ? state.siteSocials.gmail : 'moderator@campusvault.app';
+    if (!isMod) {
+      const mailSubject = encodeURIComponent('CampusVault Ad / Promotion Request');
+      const mailBody = encodeURIComponent('Hi CampusVault Moderator,\n\nI would like to promote my business / club / course on CampusVault.\n\nBrand / Name:\nLink (URL):\nShort ad text (max 80 chars):\nPreferred duration (7 / 14 / 30 days):\n\nThanks!');
+      openModal(`<div class="modal-head"><h3>📣 Promote on CampusVault</h3><button class="icon-btn" id="clAd">×</button></div>
+        <div class="card-flat" style="background:var(--amber-soft);margin-bottom:12px;">
+          <div class="sticker st-dark mb-6">Moderators Only</div>
+          <p style="margin:0;font-size:13.5px;line-height:1.45;">Only <strong>CampusVault Moderators</strong> can post ads &amp; promotions on the site. Users cannot publish ads directly.</p>
+        </div>
+        <p class="muted" style="margin:0 0 10px;font-size:13px;">Want to promote your website, student club, printing shop, or course? Send a Gmail to our moderator:</p>
+        <div class="card-flat flex items-center justify-between wrap gap-8 mb-12" style="padding:10px 12px;">
+          <strong style="font-size:13.5px;word-break:break-all;">✉️ ${esc(modEmail)}</strong>
+          <button type="button" class="btn btn-surface btn-sm" id="btnCopyModMail">📋 Copy</button>
+        </div>
+        <div class="stack" style="gap:8px;">
+          <a class="btn btn-accent" style="width:100%;text-align:center;display:block;text-decoration:none;" href="mailto:${esc(modEmail)}?subject=${mailSubject}&body=${mailBody}">✉️ Email Moderator (Gmail)</a>
+          <a class="btn btn-surface" style="width:100%;text-align:center;display:block;text-decoration:none;" href="${esc((state.siteSocials && state.siteSocials.instagram) ? state.siteSocials.instagram : 'https://www.instagram.com/campusvault_dz?lqvp=MTl4YTFuZ2xxZTdlOA%3D%3D')}" target="_blank" rel="noopener">📸 Instagram · @campusvault_dz</a>
+        </div>
+      `);
+      document.getElementById('clAd').addEventListener('click', closeModal);
+      const cp = document.getElementById('btnCopyModMail');
+      if (cp) cp.addEventListener('click', () => {
+        navigator.clipboard?.writeText(modEmail).then(() => toast('Moderator email copied!')).catch(() => toast(modEmail));
+      });
+      return;
+    }
+
+    openModal(`<div class="modal-head"><h3>📣 Publish Partner Ad (Moderator)</h3><button class="icon-btn" id="clAd">×</button></div>
+      <p class="muted" style="margin:0 0 12px;font-size:13px;">Only Moderators &amp; Founder can publish ads here. This ad goes live immediately in the Feed partner slot.</p>
       <form id="buyAdF" class="stack">
         <select class="select" id="adPlan">
-          <option value="Sidebar Card (7 Days)">Sidebar Partner Card — 7 Days</option>
-          <option value="Feed Banner (14 Days)">Feed Banner Slot — 14 Days</option>
-          <option value="Campus Spotlight (30 Days)">Top Spotlight — 30 Days</option>
+          <option value="Partner Ad">Partner Ad</option>
+          <option value="Sponsored">Sponsored</option>
+          <option value="Campus Spotlight">Campus Spotlight</option>
         </select>
-        <input class="input" id="adBrand" required placeholder="Business / Website Name">
+        <input class="input" id="adBrand" required placeholder="Business / Club / Website Name">
         <input class="input" id="adUrl" type="url" required placeholder="https://yourwebsite.com">
         <input class="input" id="adText" required maxlength="80" placeholder="Short ad line (max 80 chars)">
-        <button class="btn btn-accent" type="submit">Submit Ad Request</button>
+        <button class="btn btn-accent" type="submit">Publish Ad Now</button>
       </form>`);
     document.getElementById('clAd').addEventListener('click', closeModal);
     document.getElementById('buyAdF').addEventListener('submit', e => {
       e.preventDefault();
-      if (!Array.isArray(state.adRequests)) state.adRequests = [];
-      state.adRequests.unshift({
+      if (!Array.isArray(state.partnerAds)) state.partnerAds = [];
+      state.partnerAds.unshift({
         id: 'ad_' + Date.now(),
-        plan: document.getElementById('adPlan').value,
-        brand: document.getElementById('adBrand').value.trim(),
+        title: document.getElementById('adBrand').value.trim(),
         url: document.getElementById('adUrl').value.trim(),
         text: document.getElementById('adText').value.trim(),
-        status: 'Pending'
+        tag: document.getElementById('adPlan').value
       });
-      saveState(); closeModal(); if (state.user?.role === 'founder') renderFounderStudio();
-      toast('Ad request submitted for Founder review!');
+      saveState(); closeModal(); renderFeed(); if (state.user?.role === 'founder') renderFounderStudio();
+      toast('Ad published live!');
     });
   }
 
@@ -3366,6 +3939,55 @@
     });
   }
 
+  function openVerifyEmailOtpModal(email, name, handle, cb) {
+    openModal(`
+      <div class="modal-head"><h3>✉️ Verify Your Gmail</h3><button class="icon-btn" id="clOtp">×</button></div>
+      <div class="card-flat mb-12" style="background:var(--accent-soft);">
+        <div class="sticker st-dark mb-6">Check Your Inbox</div>
+        <p style="margin:0;font-size:13.5px;line-height:1.45;">We sent a <strong>6-digit verification code</strong> to <strong>${esc(email)}</strong>. Open your Gmail and enter the code below to activate <strong>${esc(handle)}</strong>.</p>
+      </div>
+      <form id="otpForm" class="stack">
+        <input class="input" id="otpCodeInp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required placeholder="Enter 6-digit code" style="text-align:center;font-size:22px;font-weight:900;letter-spacing:6px;">
+        <button class="btn btn-accent" type="submit" id="otpSubmitBtn">Verify &amp; Activate Account</button>
+        <div class="flex items-center justify-between wrap gap-8">
+          <button type="button" class="link-btn" id="otpResendBtn">↻ Resend code to Gmail</button>
+          <button type="button" class="link-btn" id="otpBackSignIn">Back to Sign In</button>
+        </div>
+      </form>
+      <p class="subtle mt-8" style="font-size:11.5px;margin-bottom:0;">Tip: Check Spam/Promotions if you don't see the email within 1 minute.</p>
+    `);
+    document.getElementById('clOtp').addEventListener('click', closeModal);
+    document.getElementById('otpBackSignIn').addEventListener('click', () => openAuthModal(cb, 'signin', false));
+    document.getElementById('otpResendBtn').addEventListener('click', async () => {
+      try {
+        if (!sb) throw new Error('Supabase not connected');
+        const { error } = await sb.auth.resend({ type: 'signup', email });
+        if (error) throw error;
+        toast('New verification code sent to ' + email);
+      } catch (err) {
+        toast(err?.message || 'Could not resend code yet — wait a moment and try again.');
+      }
+    });
+    document.getElementById('otpForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const token = document.getElementById('otpCodeInp').value.trim().replace(/\s+/g, '');
+      if (token.length < 6) { toast('Enter the full 6-digit code from your Gmail'); return; }
+      const btn = document.getElementById('otpSubmitBtn');
+      btn.disabled = true; btn.textContent = 'Verifying...';
+      try {
+        if (!sb) throw new Error('Supabase not connected');
+        const { data, error } = await sb.auth.verifyOtp({ email, token, type: 'signup' });
+        if (error) throw error;
+        if (data?.user) await cvSyncProfile(data.user);
+        closeModal(); renderAll(); if (cb) cb();
+        toast(`Email verified! Welcome, ${name}!`);
+      } catch (err) {
+        toast(err?.message || 'Invalid or expired code — check your Gmail and try again.');
+        btn.disabled = false; btn.textContent = 'Verify & Activate Account';
+      }
+    });
+  }
+
   function openAuthModal(cb, tab = 'signin', locked = false) {
     openModal(`
       <div class="modal-head"><h3>Welcome to CampusVault</h3><button class="icon-btn" id="clAu">×</button></div>
@@ -3376,8 +3998,13 @@
         <button class="chip ${tab==='signup'?'active':''}" id="auTabUp">Create Account</button>
       </div>
       <form id="authF" class="stack">
-        ${tab==='signup' ? `<input class="input" id="auName" required placeholder="Display name (e.g. Yasmine B.)"><select class="select" id="auMajor"><option value="">Major (Optional — choose later)</option>${Object.values(MAJORS).map(m => `<option value="${m.code}">${m.code} · ${esc(m.name)}</option>`).join('')}</select>` : ''}
-        <input class="input" id="auEmail" type="email" required placeholder="yasmine@univ-campus.dz">
+        ${tab==='signup' ? (() => {
+          const nowY = new Date().getFullYear();
+          const minDob = `${nowY - 100}-01-01`;
+          const maxDob = `${nowY - 15}-12-31`;
+          return `<input class="input" id="auName" required placeholder="Display name (e.g. Adam)"><input class="input" id="auHandle" required placeholder="Username people see (e.g. @adam_dz)"><div><label class="field-label" style="margin-bottom:4px;font-size:11.5px;">Date of Birth (must be legit · age 15–100)</label><input class="input" id="auDob" type="date" required min="${minDob}" max="${maxDob}"></div><select class="select" id="auMajor"><option value="">Major (Optional — choose later)</option>${Object.values(MAJORS).map(m => `<option value="${m.code}">${m.code} · ${esc(m.name)}</option>`).join('')}</select>`;
+        })() : ''}
+        <input class="input" id="auEmail" type="${tab==='signup'?'email':'text'}" required placeholder="${tab==='signup'?'Email (e.g. adam@gmail.com)':'Email or @username'}">
         <input class="input" id="auPass" type="password" required placeholder="Enter your password">
 
         <button class="btn btn-accent" type="submit">${tab==='signin'?'Sign in to CampusVault':'Create Account'}</button>
@@ -3399,31 +4026,84 @@
     document.getElementById('auGoogleBtn').addEventListener('click', () => toast('Connect Supabase Auth to enable Google Sign-In'));
     document.getElementById('authF').addEventListener('submit', async e => {
       e.preventDefault();
-      const email = document.getElementById('auEmail').value.trim();
+      const rawLogin = document.getElementById('auEmail').value.trim();
       const password = document.getElementById('auPass').value;
       const nmEl = document.getElementById('auName');
-      const name = (nmEl && nmEl.value.trim()) || email.split('@')[0];
+      const hEl = document.getElementById('auHandle');
+      const cleanHandle = hEl ? '@' + hEl.value.trim().replace(/^@+/, '').replace(/[^a-zA-Z0-9_.-]/g, '').toLowerCase() : '';
+      const name = (nmEl && nmEl.value.trim()) || rawLogin.split('@')[0];
       const pickedMaj = document.getElementById('auMajor')?.value || '';
+      let email = rawLogin;
       const submitBtn = e.target.querySelector('button[type="submit"]');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Connecting...'; }
       try {
         if (!sb) throw new Error('Supabase failed to load — check your internet connection.');
         if (tab === 'signup') {
+          const rawNoAt = cleanHandle.replace(/^@+/, '');
+          if (rawNoAt.length < 3) {
+            throw new Error('Choose a @username with at least 3 characters.');
+          }
+          const dobVal = (document.getElementById('auDob')?.value || '').trim();
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dobVal)) {
+            throw new Error('Please enter a valid date of birth.');
+          }
+          const dobDate = new Date(dobVal + 'T00:00:00');
+          if (isNaN(dobDate.getTime())) {
+            throw new Error('Please enter a real calendar date of birth.');
+          }
+          const today = new Date();
+          let age = today.getFullYear() - dobDate.getFullYear();
+          const mDiff = today.getMonth() - dobDate.getMonth();
+          if (mDiff < 0 || (mDiff === 0 && today.getDate() < dobDate.getDate())) age--;
+          if (dobDate > today || age < 15 || age > 100) {
+            throw new Error('Enter a real date of birth (age must be between 15 and 100).');
+          }
+          // Check if @username is already taken in Supabase (case-insensitive)
+          try {
+            const { data: existing, error: chkErr } = await sb
+              .from('profiles')
+              .select('id, username')
+              .or(`username.ilike.${cleanHandle},username.ilike.${rawNoAt}`)
+              .limit(1);
+            if (!chkErr && Array.isArray(existing) && existing.length > 0) {
+              throw new Error(`Username ${cleanHandle} is already taken — please pick another one!`);
+            }
+          } catch (uErr) {
+            if (uErr && String(uErr.message || '').includes('already taken')) throw uErr;
+          }
+          if (pickedMaj) { state.major = pickedMaj; state.majorChosen = true; }
+          state.profile.handle = cleanHandle;
+          state.profile.birthDate = dobVal;
+          state.profile.lastEmail = email;
           const { data, error } = await sb.auth.signUp({
             email,
             password,
-            options: { data: { display_name: name, major: pickedMaj || state.major } }
+            options: { data: { display_name: name, username: cleanHandle, major: pickedMaj || '', birth_date: dobVal } }
           });
-          if (error) throw error;
+          if (error) {
+            const em = String(error.message || '');
+            if (em.toLowerCase().includes('username') || em.toLowerCase().includes('unique') || em.toLowerCase().includes('duplicate')) {
+              throw new Error(`Username ${cleanHandle} is already taken — please pick another one!`);
+            }
+            throw error;
+          }
           if (!data.session) {
-            closeModal();
-            toast('Account created! Check your email to confirm, then sign in.');
+            openVerifyEmailOtpModal(email, name, cleanHandle, cb);
             return;
           }
           await cvSyncProfile(data.user);
           toast(`Welcome to CampusVault, ${name}!`);
         } else {
+          if (!rawLogin.includes('@') || rawLogin.startsWith('@')) {
+            const look = '@' + rawLogin.replace(/^@+/, '').toLowerCase();
+            if (state.profile?.handle?.toLowerCase() === look && state.profile?.lastEmail) {
+              email = state.profile.lastEmail;
+            } else {
+              throw new Error('To sign in by @username across devices, enter your email once on this device first.');
+            }
+          }
           const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (!error && state.profile) state.profile.lastEmail = email;
           if (error) throw error;
           await cvSyncProfile(data.user);
           toast(`Welcome back, ${state.user?.name || name}!`);
@@ -4051,6 +4731,8 @@
     state.major = major;
     state.user = { id: authUser.id, name, email: authUser.email, major, role };
     state.profile.name = name;
+    if (authUser.user_metadata?.username) state.profile.handle = authUser.user_metadata.username;
+    if (authUser.email) state.profile.lastEmail = authUser.email;
     if (prof) {
       if (prof.bio) state.profile.bio = prof.bio;
       if (prof.university) state.profile.univ = prof.university;
@@ -4067,6 +4749,7 @@
     openAuthModal(null, 'signin', true);
   }
 
+  setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); }, 60000);
   renderAll();
   (async () => {
     if (sb) {
