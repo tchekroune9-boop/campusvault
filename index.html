@@ -530,8 +530,17 @@
 <div class="drawer-backdrop" id="drawerBackdrop"><aside class="drawer" id="drawerContent" role="dialog" aria-modal="true"></aside></div>
 <div class="toast-wrap" id="toastWrap"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (() => {
+  const CV_SUPABASE_URL = 'https://zuyuhkxmglcdlpyehmhj.supabase.co';
+  const CV_SUPABASE_KEY = 'sb_publishable_MYBEvZ9dhPJVnRHhtyt_FQ_HaPe4KM0';
+  const CV_BUCKETS = { resources: 'resources', dm: 'dm-media', studentIds: 'student', avatars: 'avatars', stories: 'stories' };
+  const sb = (window.supabase && typeof window.supabase.createClient === 'function')
+    ? window.supabase.createClient(CV_SUPABASE_URL, CV_SUPABASE_KEY)
+    : null;
+  window.CV_SB = sb;
+  window.CV_BUCKETS = CV_BUCKETS;
   const MAJORS = {
     ST: {
       code: 'ST', short: 'ST', color: '#2563EB', soft: '#EFF6FF', icon: '⚡',
@@ -2748,7 +2757,7 @@
     const sv = document.getElementById('saveSetBtn'); if (sv) sv.addEventListener('click', () => { p.name = document.getElementById('setName').value.trim(); p.univ = document.getElementById('setUniv').value.trim(); p.bio = document.getElementById('setBio').value.trim(); saveState(); toast('Profile saved'); });
     const svid = document.getElementById('btnSetVerifyId'); if (svid) svid.addEventListener('click', openVerifyIdModal);
     const rp = document.getElementById('btnResetPw'); if (rp) rp.addEventListener('click', () => toast('Password reset link sends via Supabase Auth in production'));
-    const sa = document.getElementById('btnSetAuth'); if (sa) sa.addEventListener('click', () => { if (state.user) { state.user = null; saveState(); renderAll(); toast('Signed out'); } else { openAuthModal(); } });
+    const sa = document.getElementById('btnSetAuth'); if (sa) sa.addEventListener('click', () => { if (state.user) { cvSignOut(); } else { openAuthModal(); } });
     const tp = document.getElementById('togPriv'); if (tp) tp.addEventListener('click', () => { p.isPrivate = !p.isPrivate; saveState(); renderSettings(); toast(p.isPrivate ? 'Account is now Private' : 'Account is now Public'); });
     const to = document.getElementById('togOnl'); if (to) to.addEventListener('click', () => { p.showOnline = !p.showOnline; saveState(); renderSettings(); });
     const sm = document.getElementById('selAllowMsg'); if (sm) sm.addEventListener('change', () => { p.allowMsgs = sm.value; saveState(); toast('Messaging privacy updated'); });
@@ -2988,7 +2997,7 @@
     document.querySelectorAll('[data-mob-go]').forEach(b => b.addEventListener('click', () => { closeDrawer(); nav(b.dataset.mobGo); }));
     document.querySelectorAll('[data-mlang-dr]').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.mlangDr; saveState(); renderAll(); openMobileAllMenu(); }));
     document.getElementById('mobDrTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); openMobileAllMenu(); });
-    document.getElementById('mobDrAuth').addEventListener('click', () => { closeDrawer(); if (state.user) { state.user = null; saveState(); renderAll(); toast('Signed out'); } else openAuthModal(); });
+    document.getElementById('mobDrAuth').addEventListener('click', () => { closeDrawer(); if (state.user) { cvSignOut(); } else openAuthModal(); });
   }
 
   let searchQuery = '';
@@ -3388,16 +3397,42 @@
     document.getElementById('auTabUp').addEventListener('click', () => openAuthModal(cb, 'signup', locked));
     document.getElementById('auUnivBtn').addEventListener('click', () => toast('University SSO connects in production'));
     document.getElementById('auGoogleBtn').addEventListener('click', () => toast('Connect Supabase Auth to enable Google Sign-In'));
-    document.getElementById('authF').addEventListener('submit', e => {
+    document.getElementById('authF').addEventListener('submit', async e => {
       e.preventDefault();
       const email = document.getElementById('auEmail').value.trim();
+      const password = document.getElementById('auPass').value;
       const nmEl = document.getElementById('auName');
       const name = (nmEl && nmEl.value.trim()) || email.split('@')[0];
-      const role = 'student'; // Public build: roles assigned strictly server-side via Supabase RLS
       const pickedMaj = document.getElementById('auMajor')?.value || '';
-      if (pickedMaj) state.major = pickedMaj;
-      state.user = { name, email, major: pickedMaj || state.major, role };
-      state.profile.name = name; saveState(); closeModal(); renderAll(); toast(`Welcome, ${name}!`); if (cb) cb();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Connecting...'; }
+      try {
+        if (!sb) throw new Error('Supabase failed to load — check your internet connection.');
+        if (tab === 'signup') {
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: { data: { display_name: name, major: pickedMaj || state.major } }
+          });
+          if (error) throw error;
+          if (!data.session) {
+            closeModal();
+            toast('Account created! Check your email to confirm, then sign in.');
+            return;
+          }
+          await cvSyncProfile(data.user);
+          toast(`Welcome to CampusVault, ${name}!`);
+        } else {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await cvSyncProfile(data.user);
+          toast(`Welcome back, ${state.user?.name || name}!`);
+        }
+        closeModal(); renderAll(); if (cb) cb();
+      } catch (err) {
+        toast(err?.message || 'Could not sign in — check your email and password.');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = tab === 'signin' ? 'Sign in to CampusVault' : 'Create Account'; }
+      }
     });
   }
 
@@ -3997,10 +4032,59 @@
   document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') { if (state.user?.role === 'founder' || state.user?.role === 'admin') { e.preventDefault(); openFounderCommandPrompt(); } } if (e.key === 'Escape') { closeModal(); closeDrawer(); } });
   window.addEventListener('resize', renderNav);
 
-  renderAll();
-  if (!state.user) {
+  async function cvSyncProfile(authUser) {
+    if (!authUser || !sb) return;
+    const { data: prof } = await sb.from('profiles').select('*').eq('id', authUser.id).maybeSingle();
+    if (prof && prof.banned_at) {
+      await sb.auth.signOut();
+      state.user = null; saveState(); renderAll();
+      toast('This account is suspended.');
+      return;
+    }
+    const role = (prof && prof.role) || 'student';
+    const name = (prof && prof.display_name) || authUser.user_metadata?.display_name || authUser.email.split('@')[0];
+    const major = (prof && prof.major) || authUser.user_metadata?.major || state.major;
+    state.major = major;
+    state.user = { id: authUser.id, name, email: authUser.email, major, role };
+    state.profile.name = name;
+    if (prof) {
+      if (prof.bio) state.profile.bio = prof.bio;
+      if (prof.university) state.profile.univ = prof.university;
+      if (typeof prof.is_verified === 'boolean') state.verifyStatus = prof.is_verified ? 'verified' : state.verifyStatus;
+      if (typeof prof.feed_score === 'number' && prof.feed_score > 0) state.myScore = prof.feed_score;
+      if (typeof prof.referral_count === 'number') state.referrals = prof.referral_count;
+    }
+    saveState();
+  }
+
+  async function cvSignOut() {
+    if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
+    state.user = null; saveState(); renderAll(); toast('Signed out');
     openAuthModal(null, 'signin', true);
   }
+
+  renderAll();
+  (async () => {
+    if (sb) {
+      try {
+        const { data } = await sb.auth.getSession();
+        if (data?.session?.user) {
+          await cvSyncProfile(data.session.user);
+          renderAll();
+        } else {
+          state.user = null; saveState(); renderAll();
+          openAuthModal(null, 'signin', true);
+        }
+        sb.auth.onAuthStateChange(async (event, session) => {
+          if (event === 'SIGNED_OUT') { state.user = null; saveState(); renderAll(); }
+        });
+      } catch (e) {
+        if (!state.user) openAuthModal(null, 'signin', true);
+      }
+    } else if (!state.user) {
+      openAuthModal(null, 'signin', true);
+    }
+  })();
 })();
 </script>
 </body>
