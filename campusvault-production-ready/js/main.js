@@ -1,0 +1,109 @@
+/* CampusVault: main.js */
+document.querySelectorAll('.brand, .mob-brand').forEach(b => b.addEventListener('click', () => nav('home')));
+/* CampusVault: main.js */
+document.addEventListener('click', e => { const nb = e.target.closest('[data-nav]'); if (nb) nav(nb.dataset.nav); });
+document.getElementById('btnSearch').addEventListener('click', openSearch);
+document.getElementById('btnMobSearch').addEventListener('click', openSearch);
+const _tsiBtn = document.getElementById('btnTopSignIn'); if (_tsiBtn) _tsiBtn.addEventListener('click', () => state.user ? nav('profile') : openAuthModal());
+document.getElementById('btnTopNewPost').addEventListener('click', () => requireAuth(openCreatePostModal));
+document.getElementById('mobFab').addEventListener('click', () => requireAuth(openCreatePostModal));
+document.getElementById('btnTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode'); });
+document.getElementById('miniTimer').addEventListener('click', () => nav('study'));
+document.querySelectorAll('#langSwitch button').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.lang; saveState(); renderAll(); toast(t('lang_updated')); }));
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') { if (state.user?.role === 'founder' || state.user?.role === 'admin') { e.preventDefault(); openFounderCommandPrompt(); } } if (e.key === 'Escape') { if (!_modalLocked) closeModal(); closeDrawer(); } });
+let _cvRzT; window.addEventListener('resize', () => { clearTimeout(_cvRzT); _cvRzT = setTimeout(renderNav, 150); });
+
+async function cvRefreshFollowerCount() {
+  if (!sb || !state.user?.id) return;
+  const { data, error } = await sb.rpc('campusvault_my_follower_count');
+  if (error) { console.warn('Follower count could not be refreshed:', error.message); return; }
+  const count = Number(data);
+  const prevCount = Number(state.profile.followersCount || 0);
+  if (Number.isFinite(count) && count !== prevCount) {
+    if (count > prevCount) {
+      const gained = count - prevCount;
+      if (!Array.isArray(state.notifs)) state.notifs = [];
+      state.notifs.unshift({
+        id: 'nf' + Date.now(),
+        type: 'follow',
+        text: gained === 1 ? `🎉 You got a new follower! (${count} total)` : `🎉 You got ${gained} new followers! (${count} total)`,
+        time: 'Just now',
+        read: false
+      });
+      toast(gained === 1 ? '🎉 New follower!' : `🎉 +${gained} new followers!`);
+      if (typeof renderNav === 'function') renderNav();
+    }
+    state.profile.followersCount = count; saveState();
+    if (state.view === 'profile' && !state.viewingPeer) renderProfile();
+  }
+}
+
+async function cvSyncProfile(authUser) {
+  if (!authUser || !sb) return;
+  // Attribute a referral only to a newly-created account. The database RPC
+  // enforces one reward per account and prevents self-referrals.
+  const referralCode = String(authUser.user_metadata?.referral_code || '').trim().replace(/^@/, '').toLowerCase();
+  if (referralCode) {
+    const { error: referralError } = await sb.rpc('claim_campusvault_referral', { p_referrer_username: referralCode });
+    if (referralError) console.warn('Referral attribution was not completed:', referralError.message);
+  }
+  const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,major,role,is_verified,bio,university,feed_score,referral_count,banned_at').eq('id', authUser.id).maybeSingle();
+  if (profErr) {
+    console.error('Supabase profile sync error:', profErr);
+    toast('Profile sync error: ' + profErr.message);
+  }
+  if (prof && prof.banned_at) {
+    await sb.auth.signOut();
+    state.user = null; saveState(); renderAll();
+    toast('This account is suspended.');
+    return;
+  }
+  const role = (prof && prof.role) || 'student';
+  const name = (prof && prof.display_name) || authUser.user_metadata?.display_name || authUser.email.split('@')[0];
+  const major = (prof && prof.major) || authUser.user_metadata?.major || state.major;
+  state.major = major;
+  state.user = { id: authUser.id, name, email: authUser.email, major, role };
+  state.profile.name = name;
+  if (authUser.user_metadata?.username) state.profile.handle = authUser.user_metadata.username;
+  if (authUser.email) state.profile.lastEmail = authUser.email;
+  if (prof) {
+    if (prof.bio) state.profile.bio = prof.bio;
+    if (prof.university) state.profile.univ = prof.university;
+    if (typeof prof.is_verified === 'boolean') state.verifyStatus = prof.is_verified ? 'verified' : (state.verifyStatus === 'verified' ? 'none' : state.verifyStatus);
+    if (typeof prof.feed_score === 'number' && prof.feed_score > 0) state.myScore = prof.feed_score;
+    if (typeof prof.referral_count === 'number') state.referrals = prof.referral_count;
+  }
+  saveState();
+  await cvRefreshFollowerCount();
+}
+
+async function cvSignOut() {
+  if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
+  state.user = null; saveState(); renderAll(); toast('Signed out');
+  openAuthModal(null, 'signin', false);
+}
+
+setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
+renderAll();
+(async () => {
+  if (sb) {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data?.session?.user) {
+        await cvSyncProfile(data.session.user);
+        renderAll();
+      } else {
+        state.user = null; saveState();
+        renderAll();
+        if (!state.user) openAuthModal(null, 'signin', false);
+      }
+      sb.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'SIGNED_OUT') { state.user = null; saveState(); renderAll(); }
+      });
+    } catch (e) {
+      if (!state.user) openAuthModal(null, 'signin', false);
+    }
+  } else if (!state.user) {
+    openAuthModal(null, 'signin', false);
+  }
+})();
