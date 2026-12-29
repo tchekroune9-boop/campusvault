@@ -47,7 +47,7 @@ async function cvSyncProfile(authUser) {
     const { error: referralError } = await sb.rpc('claim_campusvault_referral', { p_referrer_username: referralCode });
     if (referralError) console.warn('Referral attribution was not completed:', referralError.message);
   }
-  const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,major,role,is_verified,bio,university,feed_score,referral_count,banned_at').eq('id', authUser.id).maybeSingle();
+  const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,username,major,role,is_verified,bio,university,feed_score,referral_count,banned_at').eq('id', authUser.id).maybeSingle();
   if (profErr) {
     console.error('Supabase profile sync error:', profErr);
     toast('Profile sync error: ' + profErr.message);
@@ -64,7 +64,8 @@ async function cvSyncProfile(authUser) {
   state.major = major;
   state.user = { id: authUser.id, name, email: authUser.email, major, role };
   state.profile.name = name;
-  if (authUser.user_metadata?.username) state.profile.handle = authUser.user_metadata.username;
+  if (prof && prof.username) state.profile.handle = prof.username;
+  else if (authUser.user_metadata?.username) state.profile.handle = authUser.user_metadata.username;
   if (authUser.email) state.profile.lastEmail = authUser.email;
   if (prof) {
     if (prof.bio) state.profile.bio = prof.bio;
