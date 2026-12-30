@@ -54,3 +54,19 @@ function openFounderCommandPrompt() {
     document.getElementById('cmdInp').value = '';
   });
 }
+
+function closeStudioPage() {
+  const el = document.getElementById('cvStudioFs');
+  if (el) el.remove();
+  document.body.style.overflow = '';
+}
+function openStudioPage(html) {
+  closeModal();
+  closeStudioPage();
+  const wrap = document.createElement('div');
+  wrap.id = 'cvStudioFs';
+  wrap.className = 'cv-studio-fs';
+  wrap.innerHTML = html;
+  document.body.appendChild(wrap);
+  document.body.style.overflow = 'hidden';
+}

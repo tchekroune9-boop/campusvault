@@ -701,3 +701,22 @@
 @media (max-width: 780px) {
   .post-studio-grid { grid-template-columns:1fr; }
 }
+
+/* Full-Screen Studio Pages (matches Story Studio & Publish Post mockups) */
+.cv-studio-fs { position:fixed; inset:0; z-index:120; background:var(--bg); background-image:radial-gradient(var(--dot) 1.25px, transparent 1.25px); background-size:20px 20px; display:flex; flex-direction:column; overflow-y:auto; }
+.cv-studio-topbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 20px; background:var(--surface); border-bottom:1.5px solid var(--border); flex-wrap:wrap; }
+.cv-studio-body { width:100%; max-width:1060px; margin:0 auto; padding:22px 20px 60px; flex:1; }
+.cv-story-fs-grid { display:grid; grid-template-columns:300px minmax(0,1fr); gap:24px; align-items:start; }
+.cv-post-fs-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr); gap:22px; align-items:start; }
+.cv-studio-card { background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:16px; box-shadow:0 3px 0 var(--border); }
+.cv-notes-row { display:flex; gap:12px; overflow-x:auto; padding:14px 12px 10px; border-bottom:1px solid var(--border-soft); }
+.cv-note-item { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:58px; position:relative; cursor:pointer; background:none; border:none; padding:0; }
+.cv-note-bubble { position:relative; background:var(--surface); color:var(--ink); border:1.5px solid var(--border); border-radius:12px; padding:3px 7px; font-size:10px; font-weight:800; max-width:66px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-shadow:0 2px 0 var(--border); margin-bottom:2px; }
+.cv-note-av { width:46px; height:46px; border-radius:50%; border:2px solid var(--border); display:grid; place-items:center; color:#fff; font-weight:900; font-size:15px; position:relative; overflow:visible; }
+.cv-online-dot { position:absolute; bottom:1px; right:1px; width:12px; height:12px; border-radius:50%; background:#22C55E; border:2px solid var(--surface); }
+.cv-unread-dot { width:9px; height:9px; border-radius:50%; background:#2563EB; flex-shrink:0; }
+@media (max-width: 820px) {
+  .cv-story-fs-grid, .cv-post-fs-grid { grid-template-columns:1fr; }
+  .cv-studio-body { padding:14px 12px 80px; }
+  .cv-studio-topbar { padding:10px 12px; }
+}

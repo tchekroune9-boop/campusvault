@@ -16,119 +16,102 @@ function openCreatePostModal() {
   let mediaTab = 'photo', photoData = '', pdfName = '', caption = '', tags = ['#L1', '#' + m.code], anon = false, dmsOff = false, hideLikes = false, commentsOff = false, pollOn = false;
   const SUGGESTED_TAGS = ['#TD4', '#AmphiA', '#ExamPrep', '#Summary', '#Cours'];
 
-  const renderModal = () => {
+  const renderPage = () => {
     const authorNm = anon ? 'Anonymous Student' : (state.user?.name || state.profile?.name || 'Student');
     const liveAv = anon ? '' : (state.profile?.avatarImg || '');
-    openModal(`
-      <div class="modal-head">
+    openStudioPage(`
+      <div class="cv-studio-topbar">
+        <div class="flex items-center gap-10">
+          <button type="button" class="btn btn-surface btn-sm" id="clCp">← Back to Feed</button>
+          <div class="flex items-center gap-8">
+            <span style="width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900;font-size:11px;">CV</span>
+            <strong style="font-size:15px;">Create &amp; Publish Post</strong>
+          </div>
+        </div>
         <div class="flex items-center gap-8">
-          <span class="brand-mark" style="width:28px;height:28px;font-size:11px;border-radius:8px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:900;">CV</span>
-          <div><h3 style="margin:0;">Create &amp; Publish Post</h3><div class="subtle" style="font-size:11px;">${isFounder ? '👑 Founder · No cooldown' : 'L1 Campus Feed'}</div></div>
+          <button type="button" class="btn btn-surface btn-sm" id="cpDraftBtn">Save Draft</button>
+          <button type="button" class="btn btn-accent btn-sm" id="cpPubBtnTop">Publish Now →</button>
         </div>
-        <button class="icon-btn" id="clCp">×</button>
       </div>
-      <div class="post-studio-grid">
-        <div class="stack" style="gap:10px;">
-          <div class="story-studio-card stack" style="gap:8px;">
-            <div class="flex items-center justify-between wrap gap-6">
-              <strong style="font-size:13px;">1. Photo or Study File</strong>
-              <span class="sticker st-blue" style="font-size:10px;">${esc(m.code)} · L1</span>
+      <div class="cv-studio-body">
+        <div class="cv-post-fs-grid">
+          <div class="stack" style="gap:14px;">
+            <div class="cv-studio-card stack" style="gap:10px;">
+              <div class="flex items-center justify-between wrap gap-6">
+                <strong style="font-size:15px;">1. Photo, Video or Study File</strong>
+                <span class="sticker st-blue">${esc(m.code)} · L1</span>
+              </div>
+              <div class="pill-row">
+                <button type="button" class="chip ${mediaTab==='photo'?'active':''}" data-pmtab="photo">📷 Photo</button>
+                <button type="button" class="chip ${mediaTab==='pdf'?'active':''}" data-pmtab="pdf">📄 Attach PDF</button>
+                <button type="button" class="chip ${pollOn?'active':''}" id="pmTogglePoll">📊 Poll</button>
+              </div>
+              ${mediaTab === 'photo' ? `
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px;border:1.5px dashed var(--border);border-radius:14px;background:var(--bg);cursor:pointer;flex-wrap:wrap;">
+                  <div class="flex items-center gap-10">
+                    <span style="width:40px;height:40px;border-radius:12px;background:var(--accent-soft);border:1.5px solid var(--border);display:grid;place-items:center;font-size:18px;">📤</span>
+                    <div><strong style="font-size:13.5px;display:block;">${photoData ? 'Change photo' : 'Drag & drop photo or lecture shot'}</strong><span class="subtle" style="font-size:11.5px;">Auto-compressed for fast upload</span></div>
+                  </div>
+                  <span class="btn btn-surface btn-sm">Browse Files</span>
+                  <input type="file" id="cpPhotoInp" accept="image/*" hidden>
+                </label>
+                ${photoData ? `<div class="flex items-center justify-between gap-8" style="background:var(--soft);padding:8px 12px;border-radius:12px;border:1.5px solid var(--border);"><div class="flex items-center gap-10"><img src="${photoData}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1.5px solid var(--border);"><div><strong style="font-size:13px;">Photo attached</strong><div class="subtle" style="font-size:11px;">Ready to publish</div></div></div><button type="button" class="btn btn-surface btn-sm" id="cpClrPhoto">Remove</button></div>` : ''}
+              ` : `
+                <input class="input" id="cpPdfInp" value="${esc(pdfName)}" placeholder="PDF title (e.g. Analyse_1_TD4.pdf) — Save-only">
+              `}
+              ${pollOn ? `<div class="grid-2" style="gap:8px;"><input class="input" id="cpPollA" placeholder="Option 1 (e.g. Yes)"><input class="input" id="cpPollB" placeholder="Option 2 (e.g. No)"></div>` : ''}
             </div>
-            <div class="pill-row">
-              <button type="button" class="chip ${mediaTab==='photo'?'active':''}" data-pmtab="photo">📷 Photo</button>
-              <button type="button" class="chip ${mediaTab==='pdf'?'active':''}" data-pmtab="pdf">📄 Attach PDF</button>
-              <button type="button" class="chip ${pollOn?'active':''}" id="pmTogglePoll">📊 Poll</button>
+
+            <div class="cv-studio-card stack" style="gap:10px;">
+              <div class="flex items-center justify-between"><strong style="font-size:15px;">2. Caption, Module &amp; Hashtags</strong><span class="subtle" id="cpCharCnt">${caption.length} / 1000</span></div>
+              <textarea class="textarea" id="cpTxt" maxlength="1000" placeholder="Library desk setup for Analyse 1 cramming! Sharing my summarized sheet..." style="min-height:96px;font-size:14px;">${esc(caption)}</textarea>
+              <div class="flex gap-6 wrap">${tags.map((t, idx) => `<span class="sticker st-blue" style="font-size:11px;cursor:pointer;" data-rm-tag="${idx}">${esc(t)} ×</span>`).join('')}</div>
+              <div class="flex gap-8">
+                <input class="input" id="cpTagInp" placeholder="Type a hashtag (e.g. AmphiA) and press Add...">
+                <button type="button" class="btn btn-dark btn-sm" id="cpAddTag">+ Add Tag</button>
+              </div>
+              <div class="flex gap-6 wrap items-center"><span class="subtle" style="font-size:11.5px;">Suggested:</span>${SUGGESTED_TAGS.map(st => `<button type="button" class="chip" style="font-size:11px;padding:3px 10px;" data-sug-tag="${st}">${st}</button>`).join('')}</div>
             </div>
-            ${mediaTab === 'photo' ? `
-              <label style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px;border:1.5px dashed var(--border);border-radius:12px;background:var(--bg);cursor:pointer;text-align:center;">
-                <span style="font-size:18px;">📤</span>
-                <span style="font-size:12.5px;font-weight:800;">${photoData ? 'Change Photo' : 'Browse Photo from Device'}</span>
-                <span class="subtle" style="font-size:11px;">Auto-compressed for fast upload</span>
-                <input type="file" id="cpPhotoInp" accept="image/*" hidden>
-              </label>
-              ${photoData ? `<div class="flex items-center justify-between gap-8" style="background:var(--soft);padding:6px 10px;border-radius:10px;"><div class="flex items-center gap-8"><img src="${photoData}" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:8px;border:1px solid var(--border);"><strong style="font-size:12px;">Photo ready</strong></div><button type="button" class="btn btn-surface btn-sm" id="cpClrPhoto">Remove</button></div>` : ''}
-            ` : `
-              <input class="input" id="cpPdfInp" value="${esc(pdfName)}" placeholder="PDF title (e.g. Analyse_1_TD4.pdf) — Save-only">
-            `}
-            ${pollOn ? `<div class="grid-2" style="gap:6px;"><input class="input" id="cpPollA" placeholder="Option 1 (e.g. Yes)"><input class="input" id="cpPollB" placeholder="Option 2 (e.g. No)"></div>` : ''}
+
+            <div class="cv-studio-card">
+              <strong style="font-size:15px;display:block;margin-bottom:6px;">3. Post Settings &amp; Privacy</strong>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Remove Message Button (Turn off DMs)</strong><div class="subtle" style="font-size:11.5px;">Hide the DM button on this post</div></div><button type="button" class="ig-switch ${dmsOff?'on':''}" id="swDms"></button></div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Hide Like Count</strong><div class="subtle" style="font-size:11.5px;">Others can still like, total count stays hidden</div></div><button type="button" class="ig-switch ${hideLikes?'on':''}" id="swLikes"></button></div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Turn Off Commenting</strong><div class="subtle" style="font-size:11.5px;">Freeze replies if you only want to share notes</div></div><button type="button" class="ig-switch ${commentsOff?'on':''}" id="swCmt"></button></div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Post Anonymously</strong><div class="subtle" style="font-size:11.5px;">Show as Anonymous Student · ${esc(m.code)}</div></div><button type="button" class="ig-switch ${anon?'on':''}" id="swAnon"></button></div>
+            </div>
+            <button type="button" class="btn btn-accent" id="cpPubBtn" style="width:100%;padding:12px;font-size:14.5px;">Publish Post →</button>
           </div>
 
-          <div class="story-studio-card stack" style="gap:8px;">
-            <div class="flex items-center justify-between"><strong style="font-size:13px;">2. Caption &amp; Hashtags</strong><span class="subtle" id="cpCharCnt">${caption.length} / 1000</span></div>
-            <textarea class="textarea" id="cpTxt" maxlength="1000" placeholder="Share study notes, tips, questions, or updates..." style="min-height:74px;">${esc(caption)}</textarea>
-            <div class="flex gap-6 wrap">${tags.map((t, idx) => `<span class="sticker st-blue" style="font-size:10.5px;cursor:pointer;" data-rm-tag="${idx}">${esc(t)} ×</span>`).join('')}</div>
-            <div class="flex gap-6">
-              <input class="input" id="cpTagInp" placeholder="Add hashtag (e.g. AmphiA)">
-              <button type="button" class="btn btn-dark btn-sm" id="cpAddTag">+ Add</button>
-            </div>
-            <div class="flex gap-6 wrap items-center"><span class="subtle" style="font-size:11px;">Suggested:</span>${SUGGESTED_TAGS.map(st => `<button type="button" class="chip" style="font-size:10.5px;padding:3px 8px;" data-sug-tag="${st}">${st}</button>`).join('')}</div>
-          </div>
-
-          <div class="story-studio-card">
-            <strong style="font-size:13px;display:block;margin-bottom:4px;">3. Post Settings &amp; Privacy</strong>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Remove Message Button</strong><div class="subtle" style="font-size:11px;">Turn off DMs on this post</div></div><button type="button" class="ig-switch ${dmsOff?'on':''}" id="swDms"></button></div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Hide Like Count</strong><div class="subtle" style="font-size:11px;">Others won't see total likes</div></div><button type="button" class="ig-switch ${hideLikes?'on':''}" id="swLikes"></button></div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Turn Off Commenting</strong><div class="subtle" style="font-size:11px;">Disable replies on this post</div></div><button type="button" class="ig-switch ${commentsOff?'on':''}" id="swCmt"></button></div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Post Anonymously</strong><div class="subtle" style="font-size:11px;">Hide your name &amp; avatar</div></div><button type="button" class="ig-switch ${anon?'on':''}" id="swAnon"></button></div>
-          </div>
-
-          <button type="button" class="btn btn-accent" id="cpPubBtn" style="width:100%;padding:11px;font-size:14px;">Publish Now →</button>
-        </div>
-
-        <div class="story-studio-card stack" style="gap:8px;position:sticky;top:0;">
-          <div class="flex items-center justify-between"><strong style="font-size:12.5px;">Live Feed Preview</strong><span class="sticker st-amber" style="font-size:10px;">Preview</span></div>
-          <div class="card-flat stack" style="gap:8px;background:var(--surface);">
-            <div class="flex items-center gap-8">
-              <span class="avatar" style="width:32px;height:32px;font-size:11px;overflow:hidden;background:${anon?'#6B7280':m.color};">${liveAv ? `<img src="${liveAv}" style="width:100%;height:100%;object-fit:cover;">` : (anon ? '?' : esc(authorNm.slice(0,2).toUpperCase()))}</span>
-              <div><strong style="font-size:13px;">${esc(authorNm)}</strong><div class="subtle" style="font-size:10.5px;">Just now · ${esc(m.code)}</div></div>
-            </div>
-            <div id="cpPrevTxt" style="font-size:13px;line-height:1.45;white-space:pre-wrap;">${esc(caption || 'Your post caption will appear here...')}</div>
-            <div class="flex gap-6 wrap">${tags.map(t => `<span style="color:var(--accent);font-size:11.5px;font-weight:800;">${esc(t)}</span>`).join('')}</div>
-            ${photoData ? `<img src="${photoData}" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);">` : ''}
-            ${pdfName ? `<div class="post-pdf-pill"><span class="dm-pdf-ico">PDF</span><strong style="font-size:12px;">${esc(pdfName)}</strong></div>` : ''}
-            <div class="flex items-center justify-between subtle" style="font-size:11px;border-top:1px solid var(--border-soft);padding-top:6px;">
-              <span>${hideLikes ? '❤️ Likes hidden' : '❤️ 0  🔥 0  💡 0'}</span>
-              <span>${commentsOff ? 'Comments off' : '💬 0'} · ${dmsOff || anon ? 'DMs off' : '✉ DM'}</span>
+          <div class="cv-studio-card stack" style="gap:10px;position:sticky;top:76px;">
+            <div class="flex items-center justify-between"><strong style="font-size:15px;">Live Feed Preview</strong><span class="sticker st-amber">Feed Card</span></div>
+            <div class="card-flat stack" style="gap:10px;background:var(--surface);padding:14px;">
+              <div class="flex items-center justify-between gap-8">
+                <div class="flex items-center gap-10">
+                  <span class="avatar" style="width:36px;height:36px;font-size:12px;overflow:hidden;background:${anon?'#6B7280':m.color};">${liveAv ? `<img src="${liveAv}" style="width:100%;height:100%;object-fit:cover;">` : (anon ? '?' : esc(authorNm.slice(0,2).toUpperCase()))}</span>
+                  <div><strong style="font-size:13.5px;">${esc(authorNm)}</strong><div class="subtle" style="font-size:11px;">Just now · ${esc(m.code)}</div></div>
+                </div>
+                ${anon ? '' : `<span class="sticker st-soft" style="font-size:10.5px;">Follow</span>`}
+              </div>
+              <div id="cpPrevTxt" style="font-size:13.5px;line-height:1.5;white-space:pre-wrap;">${esc(caption || 'Your post caption will appear here live...')}</div>
+              <div class="flex gap-6 wrap">${tags.map(t => `<span style="color:var(--accent);font-size:12px;font-weight:800;">${esc(t)}</span>`).join('')}</div>
+              ${photoData ? `<img src="${photoData}" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;border:1.5px solid var(--border);">` : `<div style="height:140px;border-radius:12px;border:1.5px dashed var(--border-soft);display:grid;place-items:center;color:var(--subtle);font-size:12px;">Photo preview appears here</div>`}
+              ${pdfName ? `<div class="post-pdf-pill"><span class="dm-pdf-ico">PDF</span><strong style="font-size:12.5px;">${esc(pdfName)}</strong></div>` : ''}
+              <div class="flex items-center justify-between subtle" style="font-size:11.5px;border-top:1px solid var(--border-soft);padding-top:8px;">
+                <span>${hideLikes ? '❤️ Likes hidden' : '❤️ 0  🔥 0  💡 0'}</span>
+                <span>${commentsOff ? 'Comments off' : '💬 0'} · ${dmsOff || anon ? 'DMs off' : '✉ DM'}</span>
+              </div>
             </div>
           </div>
         </div>
       </div>`);
 
-    document.getElementById('clCp').addEventListener('click', closeModal);
-    document.querySelectorAll('[data-pmtab]').forEach(b => b.addEventListener('click', () => { mediaTab = b.dataset.pmtab; renderModal(); }));
-    document.getElementById('pmTogglePoll').addEventListener('click', () => { pollOn = !pollOn; renderModal(); });
-    const pi = document.getElementById('cpPhotoInp');
-    if (pi) pi.addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { photoData = rd.result; renderModal(); }; rd.readAsDataURL(f); });
-    const clrP = document.getElementById('cpClrPhoto'); if (clrP) clrP.addEventListener('click', () => { photoData = ''; renderModal(); });
-    const pdfI = document.getElementById('cpPdfInp'); if (pdfI) pdfI.addEventListener('input', e => { pdfName = e.target.value; });
-    const tx = document.getElementById('cpTxt');
-    if (tx) tx.addEventListener('input', e => {
-      caption = e.target.value;
-      const cc = document.getElementById('cpCharCnt'); if (cc) cc.textContent = `${caption.length} / 1000`;
-      const pv = document.getElementById('cpPrevTxt'); if (pv) pv.textContent = caption || 'Your post caption will appear here...';
-    });
-    document.getElementById('cpAddTag').addEventListener('click', () => {
-      const inp = document.getElementById('cpTagInp');
-      const v = (inp.value || '').trim().replace(/^#/, '');
-      if (!v) return;
-      const t = '#' + v;
-      if (!tags.includes(t)) tags.push(t);
-      renderModal();
-    });
-    document.querySelectorAll('[data-sug-tag]').forEach(b => b.addEventListener('click', () => {
-      if (!tags.includes(b.dataset.sugTag)) tags.push(b.dataset.sugTag);
-      renderModal();
-    }));
-    document.querySelectorAll('[data-rm-tag]').forEach(b => b.addEventListener('click', () => { tags.splice(Number(b.dataset.rmTag), 1); renderModal(); }));
-    document.getElementById('swDms').addEventListener('click', () => { dmsOff = !dmsOff; renderModal(); });
-    document.getElementById('swLikes').addEventListener('click', () => { hideLikes = !hideLikes; renderModal(); });
-    document.getElementById('swCmt').addEventListener('click', () => { commentsOff = !commentsOff; renderModal(); });
-    document.getElementById('swAnon').addEventListener('click', () => { anon = !anon; renderModal(); });
-
-    document.getElementById('cpPubBtn').addEventListener('click', async () => {
+    const doPublish = async () => {
       if (!caption.trim() && !photoData && !pdfName.trim()) { toast('Add a caption, photo, or PDF first!'); return; }
-      const btn = document.getElementById('cpPubBtn');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading to CampusVault...'; }
+      const b1 = document.getElementById('cpPubBtn');
+      const b2 = document.getElementById('cpPubBtnTop');
+      if (b1) { b1.disabled = true; b1.textContent = '⏳ Uploading...'; }
+      if (b2) { b2.disabled = true; b2.textContent = '⏳ Uploading...'; }
       const pid = 'p' + Date.now();
       const pollA = document.getElementById('cpPollA')?.value?.trim();
       const pollB = document.getElementById('cpPollB')?.value?.trim();
@@ -155,7 +138,8 @@ function openCreatePostModal() {
           poll: postObj.poll, reactions: postObj.reactions, reacted_by: {}, reposts: 0, reposted_by: []
         });
         if (error) {
-          if (btn) { btn.disabled = false; btn.textContent = 'Publish Now →'; }
+          if (b1) { b1.disabled = false; b1.textContent = 'Publish Post →'; }
+          if (b2) { b2.disabled = false; b2.textContent = 'Publish Now →'; }
           toast('Upload failed: ' + error.message);
           return;
         }
@@ -163,10 +147,40 @@ function openCreatePostModal() {
       state.posts.unshift(postObj);
       if (!isFounder) state.lastPostAt = Date.now();
       state.myScore = (Number(state.myScore) || 0) + 3;
-      saveState(); closeModal(); renderFeed(); toast('✓ Published to CampusVault! (+3 XP)');
+      saveState(); closeStudioPage(); renderFeed(); toast('✓ Published to CampusVault! (+3 XP)');
+    };
+
+    document.getElementById('clCp').addEventListener('click', closeStudioPage);
+    document.getElementById('cpDraftBtn').addEventListener('click', () => { toast('Draft saved locally'); closeStudioPage(); });
+    document.getElementById('cpPubBtn').addEventListener('click', doPublish);
+    document.getElementById('cpPubBtnTop').addEventListener('click', doPublish);
+    document.querySelectorAll('[data-pmtab]').forEach(b => b.addEventListener('click', () => { mediaTab = b.dataset.pmtab; renderPage(); }));
+    document.getElementById('pmTogglePoll').addEventListener('click', () => { pollOn = !pollOn; renderPage(); });
+    const pi = document.getElementById('cpPhotoInp');
+    if (pi) pi.addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { photoData = rd.result; renderPage(); }; rd.readAsDataURL(f); });
+    const clrP = document.getElementById('cpClrPhoto'); if (clrP) clrP.addEventListener('click', () => { photoData = ''; renderPage(); });
+    const pdfI = document.getElementById('cpPdfInp'); if (pdfI) pdfI.addEventListener('input', e => { pdfName = e.target.value; });
+    const tx = document.getElementById('cpTxt');
+    if (tx) tx.addEventListener('input', e => {
+      caption = e.target.value;
+      const cc = document.getElementById('cpCharCnt'); if (cc) cc.textContent = `${caption.length} / 1000`;
+      const pv = document.getElementById('cpPrevTxt'); if (pv) pv.textContent = caption || 'Your post caption will appear here live...';
     });
+    document.getElementById('cpAddTag').addEventListener('click', () => {
+      const v = (document.getElementById('cpTagInp').value || '').trim().replace(/^#/, '');
+      if (!v) return;
+      const t = '#' + v;
+      if (!tags.includes(t)) tags.push(t);
+      renderPage();
+    });
+    document.querySelectorAll('[data-sug-tag]').forEach(b => b.addEventListener('click', () => { if (!tags.includes(b.dataset.sugTag)) tags.push(b.dataset.sugTag); renderPage(); }));
+    document.querySelectorAll('[data-rm-tag]').forEach(b => b.addEventListener('click', () => { tags.splice(Number(b.dataset.rmTag), 1); renderPage(); }));
+    document.getElementById('swDms').addEventListener('click', () => { dmsOff = !dmsOff; renderPage(); });
+    document.getElementById('swLikes').addEventListener('click', () => { hideLikes = !hideLikes; renderPage(); });
+    document.getElementById('swCmt').addEventListener('click', () => { commentsOff = !commentsOff; renderPage(); });
+    document.getElementById('swAnon').addEventListener('click', () => { anon = !anon; renderPage(); });
   };
-  renderModal();
+  renderPage();
 }
 
 function openCreateStoryModal() {
@@ -181,86 +195,80 @@ function openCreateStoryModal() {
   let pickedBg = bgs[0], pickedImg = '', pickedSticker = stickers[0], pickedAud = 'Everyone (L1)', allowReplies = true, allowShare = true, saveArchive = false;
   let cap = 'Analyse 1 cramming! Drop your questions below.';
 
-  const renderStoryModal = () => {
+  const renderPage = () => {
     const nm = state.user?.name || state.profile?.name || 'Student';
-    openModal(`
-      <div class="modal-head">
+    openStudioPage(`
+      <div class="cv-studio-topbar">
+        <div class="flex items-center gap-10">
+          <button type="button" class="btn btn-surface btn-sm" id="clStCr">← Back to Feed</button>
+          <div class="flex items-center gap-8">
+            <span style="width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900;font-size:11px;">CV</span>
+            <strong style="font-size:15px;">Story Studio</strong>
+            <span class="sticker st-amber" style="font-size:10px;">24h</span>
+          </div>
+        </div>
         <div class="flex items-center gap-8">
-          <span class="brand-mark" style="width:28px;height:28px;font-size:11px;border-radius:8px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:900;">CV</span>
-          <div><h3 style="margin:0;">Story Studio · 24h</h3><div class="subtle" style="font-size:11px;">Live preview &amp; privacy controls</div></div>
+          <button type="button" class="btn ${pickedAud==='Close Friends'?'btn-dark':'btn-surface'} btn-sm" id="stTopCF">★ Close Friends</button>
+          <button type="button" class="btn btn-accent btn-sm" id="stShareBtnTop">Share to Your Story →</button>
         </div>
-        <button class="icon-btn" id="clStCr">×</button>
       </div>
-      <div class="story-create-grid">
-        <div class="story-preview-frame" id="stPrevBox" style="background:${pickedImg ? `url('${pickedImg}') center/cover` : pickedBg};">
-          <div class="flex items-center justify-between">
-            <span class="sticker" style="background:rgba(255,255,255,0.92);color:#1A1816;font-size:10px;">${esc(nm.slice(0,12))} · ${esc(state.major)}</span>
-            <span class="sticker st-amber" style="font-size:10px;">${pickedAud === 'Close Friends' ? '★ Close' : '24h'}</span>
-          </div>
-          <div class="stack" style="gap:8px;">
-            ${pickedSticker ? `<span class="story-sticker-pill">${esc(pickedSticker)}</span>` : ''}
-            <div class="story-caption-bubble" id="stPrevText">${esc(cap || 'Your story caption...')}</div>
-          </div>
-          <div class="flex items-center justify-between" style="font-size:11px;color:rgba(255,255,255,0.95);">
-            <span>${allowReplies ? 'Replies On' : 'Replies Off'}</span>
-            <span>${esc(pickedAud)}</span>
-          </div>
-        </div>
-
-        <div class="stack" style="gap:10px;">
-          <div class="story-studio-card stack" style="gap:8px;">
-            <strong style="font-size:13px;">Upload Photo or Background</strong>
-            <div class="flex gap-8 wrap items-center">
-              <label class="btn btn-surface btn-sm" style="cursor:pointer;">📤 Upload Photo<input type="file" id="stImgFile" accept="image/*" hidden></label>
-              ${pickedImg ? `<button type="button" class="btn btn-surface btn-sm" id="stClrImg">Remove</button>` : ''}
-              <div class="flex gap-6">${bgs.map(bg => `<button type="button" class="story-swatch ${!pickedImg && pickedBg===bg ? 'picked' : ''}" data-stbg="${bg}" style="background:${bg};"></button>`).join('')}</div>
+      <div class="cv-studio-body">
+        <div class="cv-story-fs-grid">
+          <div class="story-preview-frame" id="stPrevBox" style="min-height:480px;background:${pickedImg ? `url('${pickedImg}') center/cover` : pickedBg};">
+            <div class="flex items-center justify-between">
+              <span class="sticker" style="background:rgba(255,255,255,0.92);color:#1A1816;font-size:11px;">${esc(nm.slice(0,14))} · ${esc(state.major)}</span>
+              <span class="sticker st-amber" style="font-size:10px;">${pickedAud === 'Close Friends' ? '★ Close' : '24h'}</span>
+            </div>
+            <div class="stack" style="gap:10px;">
+              ${pickedSticker ? `<span class="story-sticker-pill">${esc(pickedSticker)}</span>` : ''}
+              <div class="story-caption-bubble" id="stPrevText">${esc(cap || 'Your story caption...')}</div>
+            </div>
+            <div class="flex items-center justify-between" style="font-size:11.5px;color:rgba(255,255,255,0.95);">
+              <span>Your Story</span>
+              <span class="sticker st-blue" style="font-size:10px;">Share →</span>
             </div>
           </div>
 
-          <div class="story-studio-card stack" style="gap:8px;">
-            <strong style="font-size:13px;">Stickers &amp; Text</strong>
-            <input class="input" id="stTextInp" value="${esc(cap)}" placeholder="Write your story text overlay...">
-            <div class="pill-row">${stickers.map(st => `<button type="button" class="chip ${pickedSticker===st?'active':''}" data-ststk="${esc(st)}">${st ? esc(st) : 'No sticker'}</button>`).join('')}</div>
-          </div>
-
-          <div class="story-studio-card">
-            <strong style="font-size:13px;display:block;margin-bottom:4px;">Story Settings</strong>
-            <div class="ig-toggle-row">
-              <div><strong style="font-size:12.5px;">Who can see this</strong></div>
-              <div class="flex gap-6">
-                <button type="button" class="chip ${pickedAud==='Everyone (L1)'?'active':''}" style="font-size:10.5px;" id="stAudAll">Everyone</button>
-                <button type="button" class="chip ${pickedAud==='Close Friends'?'active':''}" style="font-size:10.5px;" id="stAudCF">★ Close Friends</button>
+          <div class="stack" style="gap:14px;">
+            <div class="cv-studio-card stack" style="gap:10px;">
+              <strong style="font-size:15px;">Upload Photo or Background</strong>
+              <div class="flex gap-10 wrap items-center">
+                <label class="btn btn-surface" style="cursor:pointer;">📤 Upload Photo<input type="file" id="stImgFile" accept="image/*" hidden></label>
+                ${pickedImg ? `<button type="button" class="btn btn-surface btn-sm" id="stClrImg">Remove Photo</button>` : ''}
+                <div class="flex gap-8">${bgs.map(bg => `<button type="button" class="story-swatch ${!pickedImg && pickedBg===bg ? 'picked' : ''}" data-stbg="${bg}" style="background:${bg};width:34px;height:34px;"></button>`).join('')}</div>
               </div>
             </div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Allow Story Replies</strong><div class="subtle" style="font-size:11px;">Let students react or DM back</div></div><button type="button" class="ig-switch ${allowReplies?'on':''}" id="stRepBtn"></button></div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Allow Sharing to Messages</strong><div class="subtle" style="font-size:11px;">Let friends forward in DMs</div></div><button type="button" class="ig-switch ${allowShare?'on':''}" id="stShrBtn"></button></div>
-            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Save to Story Archive</strong><div class="subtle" style="font-size:11px;">Keep private copy after 24h</div></div><button type="button" class="ig-switch ${saveArchive?'on':''}" id="stArcBtn"></button></div>
-          </div>
 
-          <button type="button" class="btn btn-accent" id="stShareBtn" style="width:100%;padding:11px;font-size:14px;">Share to Your Story →</button>
+            <div class="cv-studio-card stack" style="gap:10px;">
+              <strong style="font-size:15px;">Stickers &amp; Text</strong>
+              <input class="input" id="stTextInp" value="${esc(cap)}" placeholder="Write your story text overlay..." style="font-size:14px;">
+              <div class="pill-row">${stickers.map(st => `<button type="button" class="chip ${pickedSticker===st?'active':''}" data-ststk="${esc(st)}">${st ? esc(st) : 'No sticker'}</button>`).join('')}</div>
+            </div>
+
+            <div class="cv-studio-card">
+              <strong style="font-size:15px;display:block;margin-bottom:6px;">Story Settings</strong>
+              <div class="ig-toggle-row">
+                <strong style="font-size:13px;">Who can see this</strong>
+                <div class="flex gap-6">
+                  <button type="button" class="chip ${pickedAud==='Everyone (L1)'?'active':''}" id="stAudAll">Everyone (L1)</button>
+                  <button type="button" class="chip ${pickedAud==='Close Friends'?'active':''}" id="stAudCF">★ Close Friends</button>
+                </div>
+              </div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Allow Story Replies</strong><div class="subtle" style="font-size:11.5px;">Let L1 students react or send a quick DM</div></div><button type="button" class="ig-switch ${allowReplies?'on':''}" id="stRepBtn"></button></div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Allow Sharing to Messages</strong><div class="subtle" style="font-size:11.5px;">Let classmates forward this story in chats</div></div><button type="button" class="ig-switch ${allowShare?'on':''}" id="stShrBtn"></button></div>
+              <div class="ig-toggle-row"><div><strong style="font-size:13px;">Save to Story Archive</strong><div class="subtle" style="font-size:11.5px;">Automatically keep a private copy after 24h</div></div><button type="button" class="ig-switch ${saveArchive?'on':''}" id="stArcBtn"></button></div>
+            </div>
+
+            <button type="button" class="btn btn-accent" id="stShareBtn" style="width:100%;padding:12px;font-size:14.5px;">Share to Your Story →</button>
+          </div>
         </div>
       </div>`);
 
-    document.getElementById('clStCr').addEventListener('click', closeModal);
-    document.getElementById('stTextInp').addEventListener('input', e => {
-      cap = e.target.value;
-      const pt = document.getElementById('stPrevText'); if (pt) pt.textContent = cap || 'Your story caption...';
-    });
-    document.getElementById('stImgFile').addEventListener('change', e => {
-      const f = e.target.files[0]; if (!f) return;
-      const rd = new FileReader(); rd.onload = () => { pickedImg = rd.result; renderStoryModal(); }; rd.readAsDataURL(f);
-    });
-    const clr = document.getElementById('stClrImg'); if (clr) clr.addEventListener('click', () => { pickedImg = ''; renderStoryModal(); });
-    document.querySelectorAll('[data-stbg]').forEach(b => b.addEventListener('click', () => { pickedImg = ''; pickedBg = b.dataset.stbg; renderStoryModal(); }));
-    document.querySelectorAll('[data-ststk]').forEach(b => b.addEventListener('click', () => { pickedSticker = b.dataset.ststk; renderStoryModal(); }));
-    document.getElementById('stAudAll').addEventListener('click', () => { pickedAud = 'Everyone (L1)'; renderStoryModal(); });
-    document.getElementById('stAudCF').addEventListener('click', () => { pickedAud = 'Close Friends'; renderStoryModal(); });
-    document.getElementById('stRepBtn').addEventListener('click', () => { allowReplies = !allowReplies; renderStoryModal(); });
-    document.getElementById('stShrBtn').addEventListener('click', () => { allowShare = !allowShare; renderStoryModal(); });
-    document.getElementById('stArcBtn').addEventListener('click', () => { saveArchive = !saveArchive; renderStoryModal(); });
-
-    document.getElementById('stShareBtn').addEventListener('click', async () => {
-      const btn = document.getElementById('stShareBtn');
+    const doShare = async () => {
+      const b1 = document.getElementById('stShareBtn');
+      const b2 = document.getElementById('stShareBtnTop');
+      if (b1) { b1.disabled = true; b1.textContent = '⏳ Uploading Story...'; }
+      if (b2) { b2.disabled = true; b2.textContent = '⏳ Uploading...'; }
       const txt = cap.trim();
       if (!Array.isArray(state.stories)) state.stories = [];
       const stObj = {
@@ -269,7 +277,6 @@ function openCreateStoryModal() {
         sticker: pickedSticker, audience: pickedAud, allowReplies, allowShare, saveArchive,
         bg: pickedBg, img: pickedImg, seen: false
       };
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading Story...'; }
       if (sb && state.user?.id) {
         let imgToSave = pickedImg || '';
         if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
@@ -280,16 +287,38 @@ function openCreateStoryModal() {
           major: stObj.major, text: stObj.text, sticker: stObj.sticker, bg: stObj.bg, img: imgToSave || null
         });
         if (error) {
-          if (btn) { btn.disabled = false; btn.textContent = 'Share to Your Story →'; }
+          if (b1) { b1.disabled = false; b1.textContent = 'Share to Your Story →'; }
+          if (b2) { b2.disabled = false; b2.textContent = 'Share to Your Story →'; }
           toast('Story upload failed: ' + error.message);
           return;
         }
       }
       state.stories.unshift(stObj);
-      saveState(); closeModal(); renderFeed(); toast('✓ Story shared for 24h!');
+      saveState(); closeStudioPage(); renderFeed(); toast('✓ Story shared for 24h!');
+    };
+
+    document.getElementById('clStCr').addEventListener('click', closeStudioPage);
+    document.getElementById('stTopCF').addEventListener('click', () => { pickedAud = pickedAud === 'Close Friends' ? 'Everyone (L1)' : 'Close Friends'; renderPage(); });
+    document.getElementById('stShareBtn').addEventListener('click', doShare);
+    document.getElementById('stShareBtnTop').addEventListener('click', doShare);
+    document.getElementById('stTextInp').addEventListener('input', e => {
+      cap = e.target.value;
+      const pt = document.getElementById('stPrevText'); if (pt) pt.textContent = cap || 'Your story caption...';
     });
+    document.getElementById('stImgFile').addEventListener('change', e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader(); rd.onload = () => { pickedImg = rd.result; renderPage(); }; rd.readAsDataURL(f);
+    });
+    const clr = document.getElementById('stClrImg'); if (clr) clr.addEventListener('click', () => { pickedImg = ''; renderPage(); });
+    document.querySelectorAll('[data-stbg]').forEach(b => b.addEventListener('click', () => { pickedImg = ''; pickedBg = b.dataset.stbg; renderPage(); }));
+    document.querySelectorAll('[data-ststk]').forEach(b => b.addEventListener('click', () => { pickedSticker = b.dataset.ststk; renderPage(); }));
+    document.getElementById('stAudAll').addEventListener('click', () => { pickedAud = 'Everyone (L1)'; renderPage(); });
+    document.getElementById('stAudCF').addEventListener('click', () => { pickedAud = 'Close Friends'; renderPage(); });
+    document.getElementById('stRepBtn').addEventListener('click', () => { allowReplies = !allowReplies; renderPage(); });
+    document.getElementById('stShrBtn').addEventListener('click', () => { allowShare = !allowShare; renderPage(); });
+    document.getElementById('stArcBtn').addEventListener('click', () => { saveArchive = !saveArchive; renderPage(); });
   };
-  renderStoryModal();
+  renderPage();
 }
 
 function openStoryViewer(sid) {

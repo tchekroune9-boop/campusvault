@@ -269,37 +269,70 @@ setInterval(() => { if (sb && state.user?.name && !_cvCallChannel) _cvEnsureCall
 
 let replyDraft = null;
 let _dmMobileOpenChat = false;
+let _dmSearch = '';
 function renderMessages() {
-  const filtered = state.dms.filter(d => {
+  const q = _dmSearch.trim().toLowerCase();
+  const tabList = state.dms.filter(d => {
     if (state.dmTab === 'requests') return d.request && !d.archived;
     if (state.dmTab === 'archived') return d.archived;
     return !d.request && !d.archived;
   });
-  const active = filtered.find(d => d.id === state.activeDm) || filtered[0] || null;
+  const filtered = q
+    ? tabList.filter(d => (d.name || '').toLowerCase().includes(q) || (d.msgs.at(-1)?.text || '').toLowerCase().includes(q))
+    : tabList;
+  const active = filtered.find(d => d.id === state.activeDm) || tabList.find(d => d.id === state.activeDm) || filtered[0] || tabList[0] || null;
+  const myName = state.user?.name || state.profile?.name || 'You';
+  const myNote = (state.studyStatus?.text && state.studyStatus.expiresAt > Date.now()) ? state.studyStatus.text : '';
+  const notePeers = state.dms.filter(d => !d.isGroup && !d.archived).slice(0, 6);
+  const reqCount = state.dms.filter(d => d.request && !d.archived).length;
+  const primCount = state.dms.filter(d => !d.request && !d.archived).length;
+  const genCount = state.dms.filter(d => d.archived).length;
   const el = document.getElementById('view-messages');
   el.innerHTML = `
-    <div class="sec-head">
-      <div><h2>Campus Chat</h2><div class="subtle">Friends and shared study PDFs</div></div>
-      <div class="flex gap-8 wrap">
-        <button class="btn btn-accent btn-sm" id="btnNewGroup">+ New Group</button>
-      </div>
-    </div>
-    <div class="pill-row mb-12">
-      <button class="chip ${state.dmTab === 'chats' ? 'active' : ''}" data-dmt="chats">All (${state.dms.filter(d=>!d.request&&!d.archived).length})</button>
-      <button class="chip ${state.dmTab === 'requests' ? 'active' : ''}" data-dmt="requests">Requests (${state.dms.filter(d=>d.request&&!d.archived).length})</button>
-      <button class="chip ${state.dmTab === 'archived' ? 'active' : ''}" data-dmt="archived">Archived (${state.dms.filter(d=>d.archived).length})</button>
-      <button class="chip" style="border-color:var(--accent);color:var(--accent);" data-nav="communities">👥 Communities (${state.communities.length})</button>
-    </div>
     <div class="dm-shell">
       <div class="dm-list ${_dmMobileOpenChat ? 'mobile-hide' : ''}">
-        ${filtered.length ? filtered.map(c => `<button class="dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}">
-          <span class="avatar" style="background:${mj(c.major).color}">${c.isGroup ? 'G' : c.name.slice(0,2).toUpperCase()}</span>
-          <div style="flex:1;min-width:0;">
-            <div class="flex items-center gap-6"><strong>${esc(c.name)}</strong>${c.online && state.profile.showOnline ? '<span class="online-dot"></span>' : ''}</div>
-            <div class="subtle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.msgs.at(-1)?.text || '')}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px 4px;">
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+            <strong style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(myName)}</strong>
+            <span class="subtle" style="font-size:11px;">▾</span>
           </div>
-          ${c.unread ? `<span class="sticker st-coral">${c.unread}</span>` : ''}
-        </button>`).join('') : `<div class="subtle" style="padding:20px;">No conversations in this tab.</div>`}
+          <div class="flex gap-6">
+            <button type="button" class="btn btn-surface btn-sm" style="padding:5px 9px;font-size:11.5px;" data-nav="communities" title="Communities">👥</button>
+            <button type="button" class="btn btn-accent btn-sm" id="btnNewGroup" style="padding:5px 10px;font-size:11.5px;" title="New Group Chat">✎</button>
+          </div>
+        </div>
+        <div class="cv-notes-row">
+          <button type="button" class="cv-note-item" id="cvMyNoteBtn" title="Share a quick note">
+            <span class="cv-note-bubble">${esc(myNote || 'Note...')}</span>
+            <span class="cv-note-av" style="background:${mj(state.major).color}">${esc(myName.slice(0,2).toUpperCase())}<span style="position:absolute;bottom:-1px;right:-1px;width:15px;height:15px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;display:grid;place-items:center;border:1.5px solid var(--surface);">+</span></span>
+            <span style="font-size:10.5px;color:var(--subtle);font-weight:700;">Your note</span>
+          </button>
+          ${notePeers.map(d => {
+            const first = esc((d.name || '').split(' ')[0].slice(0, 9));
+            const label = d.online ? ('● ' + (d.major || 'L1')) : (d.major || 'L1');
+            return `<button type="button" class="cv-note-item" data-dm="${d.id}" title="Chat with ${esc(d.name)}">
+              <span class="cv-note-bubble">${esc(label)}</span>
+              <span class="cv-note-av" style="background:${mj(d.major).color}">${esc((d.name || 'S').slice(0,2).toUpperCase())}${d.online && state.profile.showOnline ? '<span class="cv-online-dot"></span>' : ''}</span>
+              <span style="font-size:10.5px;color:var(--ink);font-weight:700;">${first}</span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div style="padding:8px 12px 6px;">
+          <input class="input" id="dmSearchInp" value="${esc(_dmSearch)}" placeholder="🔍 Search messages..." style="width:100%;padding:7px 12px;border-radius:10px;font-size:13px;">
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:2px 12px 10px;">
+          <button type="button" class="chip ${state.dmTab === 'chats' ? 'active' : ''}" data-dmt="chats" style="justify-content:center;font-size:11.5px;padding:5px 4px;">Primary (${primCount})</button>
+          <button type="button" class="chip ${state.dmTab === 'archived' ? 'active' : ''}" data-dmt="archived" style="justify-content:center;font-size:11.5px;padding:5px 4px;">General (${genCount})</button>
+          <button type="button" class="chip ${state.dmTab === 'requests' ? 'active' : ''}" data-dmt="requests" style="justify-content:center;font-size:11.5px;padding:5px 4px;">Requests${reqCount ? ` (${reqCount})` : ''}</button>
+        </div>
+        ${filtered.length ? filtered.map(c => `<button class="dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}">
+          <span class="avatar" style="background:${mj(c.major).color};position:relative;">${c.isGroup ? 'G' : c.name.slice(0,2).toUpperCase()}${c.online && state.profile.showOnline ? '<span class="cv-online-dot"></span>' : ''}</span>
+          <div style="flex:1;min-width:0;">
+            <div class="flex items-center gap-6"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.name)}</strong><span class="subtle" style="font-size:10.5px;">${esc(c.msgs.at(-1)?.time || '')}</span></div>
+            <div class="subtle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${c.unread ? 'color:var(--ink);font-weight:800;' : ''}">${esc(c.msgs.at(-1)?.text || (c.msgs.at(-1)?.mediaType === 'voice' ? '🎤 Voice message' : (c.msgs.at(-1)?.mediaType === 'photo' ? '📷 Sent a photo' : '')))}</div>
+          </div>
+          ${c.unread ? `<span class="cv-unread-dot" title="${c.unread} unread"></span>` : ''}
+        </button>`).join('') : `<div class="subtle" style="padding:20px;text-align:center;">No conversations found.</div>`}
       </div>
       <div class="dm-chat ${!_dmMobileOpenChat ? 'mobile-hide' : ''}">
         ${active ? `
@@ -401,6 +434,24 @@ function renderMessages() {
     </div>
   `;
   el.querySelectorAll('[data-dmt]').forEach(b => b.addEventListener('click', () => { state.dmTab = b.dataset.dmt; saveState(); renderMessages(); }));
+  const _srch = document.getElementById('dmSearchInp');
+  if (_srch) _srch.addEventListener('input', e => {
+    _dmSearch = e.target.value;
+    const pos = e.target.selectionStart || _dmSearch.length;
+    renderMessages();
+    const ni = document.getElementById('dmSearchInp');
+    if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (_) {} }
+  });
+  const _myNote = document.getElementById('cvMyNoteBtn');
+  if (_myNote) _myNote.addEventListener('click', () => {
+    const val = prompt('Share a short status note (24h, e.g. "Library ST" or "TD2 done"):', (state.studyStatus?.text || ''));
+    if (val === null) return;
+    const clean = val.trim().slice(0, 40);
+    state.studyStatus = clean ? { text: clean, expiresAt: Date.now() + 86400000 } : null;
+    saveState();
+    renderMessages();
+    if (typeof toast === 'function') toast(clean ? 'Note updated!' : 'Note cleared');
+  });
   const _mb = document.getElementById('dmMobBackBtn'); if (_mb) _mb.addEventListener('click', () => { _dmMobileOpenChat = false; renderMessages(); });
   el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => {
     state.activeDm = b.dataset.dm;
