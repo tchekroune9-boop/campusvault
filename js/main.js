@@ -80,19 +80,60 @@ async function cvSyncProfile(authUser) {
   await cvRefreshFollowerCount();
 }
 
+function cvCompressDataUrl(dataUrl, maxW, maxH, quality) {
+  return new Promise(resolve => {
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/') || dataUrl.startsWith('data:image/svg+xml') || dataUrl.startsWith('data:image/gif')) {
+      resolve(dataUrl || '');
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.width, h = img.height;
+        const ratio = Math.min(1, maxW / w, maxH / h);
+        w = Math.max(1, Math.round(w * ratio));
+        h = Math.max(1, Math.round(h * ratio));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/jpeg', quality));
+      } catch (e) { resolve(dataUrl); }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 async function cvSaveProfileMedia() {
   if (!sb || !state.user?.id || !state.profile) return;
   try {
-    const patch = {};
-    const av = state.profile.avatarImg || '';
-    const bn = state.profile.bannerImg || '';
-    patch.avatar_img = (av.length <= 450000) ? (av || null) : undefined;
-    patch.banner_img = (bn.length <= 650000) ? (bn || null) : undefined;
-    Object.keys(patch).forEach(k => patch[k] === undefined && delete patch[k]);
-    if (!Object.keys(patch).length) return;
+    let av = state.profile.avatarImg || '';
+    let bn = state.profile.bannerImg || '';
+    if (av && av.length > 50000) {
+      av = await cvCompressDataUrl(av, 256, 256, 0.82);
+      state.profile.avatarImg = av;
+    }
+    if (bn && bn.length > 150000) {
+      bn = await cvCompressDataUrl(bn, 1200, 360, 0.8);
+      state.profile.bannerImg = bn;
+    }
+    saveState();
+    const patch = {
+      avatar_img: av || null,
+      banner_img: bn || null
+    };
     const { error } = await sb.from('profiles').update(patch).eq('id', state.user.id);
-    if (error) { console.warn('Profile media sync error:', error.message); toast('Could not sync PFP/banner: ' + error.message); }
-  } catch (e) { console.warn('cvSaveProfileMedia error:', e); }
+    if (error) {
+      console.warn('Profile media sync error:', error.message);
+      toast('Could not sync PFP/banner: ' + error.message);
+    } else {
+      toast('✓ Saved to your account!');
+    }
+  } catch (e) {
+    console.warn('cvSaveProfileMedia error:', e);
+    toast('Could not save photo — try a smaller image.');
+  }
 }
 
 async function cvLoadPosts() {
@@ -119,7 +160,7 @@ async function cvLoadPosts() {
         authorId: r.author_id,
         author: r.anon ? 'Anonymous Student' : (r.author_name || 'Student'),
         authorRole: r.anon ? null : (r.author_role || 'student'),
-        authorAvatar: r.anon ? '' : (r.author_avatar || ''),
+        authorAvatar: r.anon ? '' : (r.author_avatar || ((state.user && r.author_id === state.user.id) ? (state.profile?.avatarImg || '') : '')),
         major: r.major || 'ST',
         cat: r.cat || 'note',
         text: r.text || '',
