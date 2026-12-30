@@ -156,11 +156,25 @@ function bindCommon(root) {
   root.querySelectorAll('[data-react]').forEach(b => b.addEventListener('click', () => requireAuth(() => {
     const p = state.posts.find(x => x.id === b.dataset.react); if (!p) return;
     const em = b.dataset.em;
-    if (p.myReaction === em) { p.reactions[em] = Math.max(0, (p.reactions[em]||0)-1); p.myReaction = null; }
-    else { if (p.myReaction) p.reactions[p.myReaction] = Math.max(0, (p.reactions[p.myReaction]||0)-1); p.reactions[em] = (p.reactions[em]||0)+1; p.myReaction = em; }
+    const uid = state.user?.id || state.user?.name || 'anon';
+    if (!p.reactedBy || typeof p.reactedBy !== 'object') p.reactedBy = {};
+    if (p.reactedBy[uid] === em) { delete p.reactedBy[uid]; p.myReaction = null; }
+    else { p.reactedBy[uid] = em; p.myReaction = em; }
+    const fresh = { '❤️': 0, '🔥': 0, '💡': 0 };
+    Object.values(p.reactedBy).forEach(x => { if (fresh[x] !== undefined) fresh[x]++; });
+    p.reactions = fresh;
     saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p); renderFeed(); renderHome();
   })));
-  root.querySelectorAll('[data-repost]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const p = state.posts.find(x => x.id === b.dataset.repost); if (p) { p.reposted = !p.reposted; p.reposts = Math.max(0, Number(p.reposts || 0) + (p.reposted ? 1 : -1)); saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p); renderFeed(); toast(p.reposted ? '↻ Reposted live!' : 'Repost removed'); } })));
+  root.querySelectorAll('[data-repost]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const p = state.posts.find(x => x.id === b.dataset.repost); if (p) {
+      const uid = state.user?.id || state.user?.name || 'anon';
+      if (!Array.isArray(p.repostedBy)) p.repostedBy = [];
+      const idx = p.repostedBy.indexOf(uid);
+      if (idx >= 0) { p.repostedBy.splice(idx, 1); p.reposted = false; }
+      else { p.repostedBy.push(uid); p.reposted = true; }
+      p.reposts = p.repostedBy.length;
+      saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p);
+      renderFeed(); toast(p.reposted ? '↻ Reposted live!' : 'Repost removed');
+    } })));
   root.querySelectorAll('[data-save-post]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.savePost; const i = state.savedPosts.indexOf(id); if (i>=0) state.savedPosts.splice(i,1); else state.savedPosts.push(id); saveState(); renderFeed(); toast(i>=0?'Removed':'Saved post'); }));
   root.querySelectorAll('[data-mod-post]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();

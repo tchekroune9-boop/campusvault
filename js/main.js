@@ -141,7 +141,7 @@ async function cvLoadPosts() {
   try {
     const { data, error } = await sb
       .from('cv_posts')
-      .select('id,author_id,author_name,author_role,author_avatar,major,cat,text,tags,anon,dms_off,hide_likes,pdf_name,photo_img,reactions,reposts,created_at')
+      .select('id,author_id,author_name,author_role,author_avatar,major,cat,text,tags,anon,dms_off,hide_likes,pdf_name,photo_img,reactions,reposts,reacted_by,reposted_by,created_at')
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) { console.warn('cv_posts load error:', error.message); return; }
@@ -171,10 +171,18 @@ async function cvLoadPosts() {
         pdfName: r.pdf_name || '',
         photoImg: r.photo_img || '',
         time: fmtTime(r.created_at),
-        reactions: r.reactions && typeof r.reactions === 'object' ? r.reactions : { '❤️': 0, '🔥': 0, '💡': 0 },
-        myReaction: null,
-        reposts: Number(r.reposts || 0),
-        reposted: false,
+        reactedBy: (r.reacted_by && typeof r.reacted_by === 'object') ? r.reacted_by : {},
+        repostedBy: Array.isArray(r.reposted_by) ? r.reposted_by : [],
+        reactions: (() => {
+          const base = { '❤️': 0, '🔥': 0, '💡': 0 };
+          const rb = (r.reacted_by && typeof r.reacted_by === 'object') ? r.reacted_by : {};
+          const keys = Object.keys(rb);
+          if (keys.length) { keys.forEach(uid => { const em = rb[uid]; if (base[em] !== undefined) base[em]++; }); return base; }
+          return (r.reactions && typeof r.reactions === 'object') ? r.reactions : base;
+        })(),
+        myReaction: (state.user?.id && r.reacted_by && r.reacted_by[state.user.id]) ? r.reacted_by[state.user.id] : null,
+        reposts: Array.isArray(r.reposted_by) ? r.reposted_by.length : Number(r.reposts || 0),
+        reposted: !!(state.user?.id && Array.isArray(r.reposted_by) && r.reposted_by.includes(state.user.id)),
         comments: []
       }));
       saveState();
@@ -303,7 +311,9 @@ async function cvSyncPostReactions(p) {
   try {
     const { error } = await sb.from('cv_posts').update({
       reactions: p.reactions || { '❤️': 0, '🔥': 0, '💡': 0 },
-      reposts: Number(p.reposts || 0)
+      reposts: Number(p.reposts || 0),
+      reacted_by: p.reactedBy || {},
+      reposted_by: Array.isArray(p.repostedBy) ? p.repostedBy : []
     }).eq('id', p.id);
     if (error) console.warn('cvSyncPostReactions:', error.message);
   } catch (e) {}
