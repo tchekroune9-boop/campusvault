@@ -103,13 +103,13 @@
       grid.appendChild(av);
       av.querySelectorAll('[data-cvav2]').forEach(function (b) {
         b.addEventListener('click', function () {
-          state.profile.avatarImg = svgAvatar(+b.getAttribute('data-cvav2'), (state.profile.name || 'S')[0]);
+          state.profile.avatarImg = svgAvatar(+b.getAttribute('data-cvav2'), (state.profile.name || 'S')[0]); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia();
           saveState(); renderProfile(); T('Avatar equipped ✨');
         });
       });
       av.querySelectorAll('[data-cvbn2]').forEach(function (b) {
         b.addEventListener('click', function () {
-          state.profile.bannerImg = svgBanner(+b.getAttribute('data-cvbn2'));
+          state.profile.bannerImg = svgBanner(+b.getAttribute('data-cvbn2')); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia();
           saveState(); renderProfile(); T('Banner equipped — visitors see it now ✨');
         });
       });

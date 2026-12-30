@@ -10,7 +10,7 @@ function postCardHtml(p, compact = false) {
   return `<article class="post-card">
     <div class="flex items-center justify-between gap-10">
       <div class="flex items-center gap-10">
-        <span class="avatar ${p.anon ? 'anon' : ''}" style="${p.anon ? '' : `background:${pm.color};cursor:pointer;`}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}" title="View profile"`}>${p.anon ? '?' : esc(p.author.slice(0,2).toUpperCase())}</span>
+        <span class="avatar ${p.anon ? 'anon' : ''}" style="overflow:hidden;${p.anon ? '' : `background:${pm.color};cursor:pointer;`}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}" title="View profile"`}>${p.anon ? '?' : (p.authorAvatar ? `<img src="${p.authorAvatar}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : esc(p.author.slice(0,2).toUpperCase()))}</span>
         <div>
           <div class="flex items-center gap-6 wrap">
             <strong style="font-size:13.5px;${p.anon ? '' : 'cursor:pointer;text-decoration:underline;text-decoration-color:rgba(0,0,0,0.2);'}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}"`}>${esc(p.anon ? 'Anonymous Student' : p.author)}</strong>

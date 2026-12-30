@@ -10,12 +10,28 @@ document.getElementById('mobFab').addEventListener('click', () => requireAuth(op
 document.getElementById('btnTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode'); });
 document.getElementById('miniTimer').addEventListener('click', () => nav('study'));
 document.querySelectorAll('#langSwitch button').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.lang; saveState(); 
+
+async function cvSaveProfileMedia() {
+  if (!sb || !state.user?.id || !state.profile) return;
+  try {
+    const patch = {};
+    const av = state.profile.avatarImg || '';
+    const bn = state.profile.bannerImg || '';
+    patch.avatar_img = (av.length <= 450000) ? (av || null) : undefined;
+    patch.banner_img = (bn.length <= 650000) ? (bn || null) : undefined;
+    Object.keys(patch).forEach(k => patch[k] === undefined && delete patch[k]);
+    if (!Object.keys(patch).length) return;
+    const { error } = await sb.from('profiles').update(patch).eq('id', state.user.id);
+    if (error) { console.warn('Profile media sync error:', error.message); toast('Could not sync PFP/banner: ' + error.message); }
+  } catch (e) { console.warn('cvSaveProfileMedia error:', e); }
+}
+
 async function cvLoadPosts() {
   if (!sb) return;
   try {
     const { data, error } = await sb
       .from('cv_posts')
-      .select('id,author_id,author_name,author_role,major,cat,text,tags,anon,dms_off,hide_likes,pdf_name,photo_img,reactions,reposts,created_at')
+      .select('id,author_id,author_name,author_role,author_avatar,major,cat,text,tags,anon,dms_off,hide_likes,pdf_name,photo_img,reactions,reposts,created_at')
       .order('created_at', { ascending: false })
       .limit(100);
     if (error) { console.warn('cv_posts load error:', error.message); return; }
@@ -34,6 +50,7 @@ async function cvLoadPosts() {
         authorId: r.author_id,
         author: r.anon ? 'Anonymous Student' : (r.author_name || 'Student'),
         authorRole: r.anon ? null : (r.author_role || 'student'),
+        authorAvatar: r.anon ? '' : (r.author_avatar || ''),
         major: r.major || 'ST',
         cat: r.cat || 'note',
         text: r.text || '',
@@ -97,7 +114,7 @@ async function cvSyncProfile(authUser) {
     const { error: referralError } = await sb.rpc('claim_campusvault_referral', { p_referrer_username: referralCode });
     if (referralError) console.warn('Referral attribution was not completed:', referralError.message);
   }
-  const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,username,major,role,is_verified,bio,university,feed_score,referral_count,banned_at').eq('id', authUser.id).maybeSingle();
+  const { data: prof, error: profErr } = await sb.from('profiles').select('display_name,username,major,role,is_verified,bio,university,feed_score,referral_count,banned_at,avatar_img,banner_img').eq('id', authUser.id).maybeSingle();
   if (profErr) {
     console.error('Supabase profile sync error:', profErr);
     toast('Profile sync error: ' + profErr.message);
@@ -123,6 +140,8 @@ async function cvSyncProfile(authUser) {
     if (typeof prof.is_verified === 'boolean') state.verifyStatus = prof.is_verified ? 'verified' : (state.verifyStatus === 'verified' ? 'none' : state.verifyStatus);
     if (typeof prof.feed_score === 'number' && prof.feed_score > 0) state.myScore = prof.feed_score;
     if (typeof prof.referral_count === 'number') state.referrals = prof.referral_count;
+    if (prof.avatar_img) state.profile.avatarImg = prof.avatar_img;
+    if (prof.banner_img) state.profile.bannerImg = prof.banner_img;
   }
   saveState();
   await cvRefreshFollowerCount();
@@ -135,6 +154,7 @@ async function cvSignOut() {
 }
 
 setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
+setInterval(() => { if (state.view === 'feed' || state.view === 'home') cvLoadPosts(); }, 30000);
 renderAll();
 (async () => {
   if (sb) {

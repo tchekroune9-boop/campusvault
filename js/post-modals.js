@@ -76,6 +76,7 @@ function openCreatePostModal() {
         author_id: state.user.id,
         author_name: anon ? 'Anonymous Student' : state.user.name,
         author_role: anon ? 'student' : (state.user.role || 'student'),
+        author_avatar: (!anon && state.profile?.avatarImg && state.profile.avatarImg.length < 300000) ? state.profile.avatarImg : null,
         major: postPayload.major,
         cat: postPayload.cat,
         text: postPayload.text,

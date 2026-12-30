@@ -346,20 +346,20 @@ function renderProfile() {
   if (bf) bf.addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { p.bannerImg = r.result; saveState(); renderProfile(); toast('Banner updated (supports photos & moving GIFs)!'); };
+    r.onload = () => { p.bannerImg = r.result; saveState(); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia(); renderProfile(); toast('Banner saved to your account!'); };
     r.readAsDataURL(f);
   });
   const af = document.getElementById('inpAvatarFile');
   if (af) af.addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
-    r.onload = () => { p.avatarImg = r.result; saveState(); renderProfile(); toast('Profile photo updated!'); };
+    r.onload = () => { p.avatarImg = r.result; saveState(); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia(); renderProfile(); toast('Profile photo saved to your account!'); };
     r.readAsDataURL(f);
   });
   const tm = document.getElementById('btnToggleMoving');
   if (tm) tm.addEventListener('click', () => { p.bannerImg = ''; p.bannerMoving = !p.bannerMoving; saveState(); renderProfile(); toast(p.bannerMoving ? 'Animated banner ON' : 'Animated banner OFF'); });
   const cb = document.getElementById('btnClrBanner');
-  if (cb) cb.addEventListener('click', () => { p.bannerImg = ''; saveState(); renderProfile(); });
+  if (cb) cb.addEventListener('click', () => { p.bannerImg = ''; saveState(); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia(); renderProfile(); });
   const tp = document.getElementById('btnTogglePrivate');
   if (tp) tp.addEventListener('click', () => {
     p.isPrivate = !p.isPrivate;

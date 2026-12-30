@@ -242,7 +242,7 @@
       b.addEventListener('click', function () {
         try {
           var i = +b.getAttribute('data-cvav');
-          state.profile.avatarImg = svgAvatar(i, (state.profile.name || 'S')[0]);
+          state.profile.avatarImg = svgAvatar(i, (state.profile.name || 'S')[0]); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia();
           saveState(); renderAll(); APP.toast('Avatar updated ✨'); openExtras();
         } catch (e) {}
       });
@@ -250,7 +250,7 @@
     document.getElementById('cvBnL').querySelectorAll('[data-cvbn]').forEach(function (b) {
       b.addEventListener('click', function () {
         try {
-          state.profile.bannerImg = svgBanner(+b.getAttribute('data-cvbn'));
+          state.profile.bannerImg = svgBanner(+b.getAttribute('data-cvbn')); if (typeof cvSaveProfileMedia === 'function') cvSaveProfileMedia();
           saveState(); renderAll(); APP.toast('Banner updated ✨'); openExtras();
         } catch (e) {}
       });
