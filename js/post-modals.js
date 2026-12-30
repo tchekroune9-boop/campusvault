@@ -46,7 +46,7 @@ function openCreatePostModal() {
     const f = e.target.files[0]; if (!f) return;
     pdfName = f.name; document.getElementById('npAttachInfo').textContent = (photoImg ? 'Photo + ' : '') + 'PDF: ' + f.name;
   });
-  document.getElementById('npF').addEventListener('submit', e => {
+  document.getElementById('npF').addEventListener('submit', async e => {
     e.preventDefault();
     if (!isFounder && (Date.now() - Number(state.lastPostAt || 0)) < COOLDOWN_MS) {
       toast(`⏳ Wait ${fmtWait(COOLDOWN_MS - (Date.now() - Number(state.lastPostAt || 0)))} before posting again (1 post / 3h).`);
@@ -65,13 +65,14 @@ function openCreatePostModal() {
       text: document.getElementById('npTxt').value.trim(),
       reactions: { '❤️': 0, '🔥': 0, '💡': 0 }, myReaction: null, reposts: 0, reposted: false, comments: []
     };
-    state.posts.unshift(postPayload);
-    state.lastPostAt = Date.now();
-    const boostMult = 1 + (Math.min(4, Number((state.shopCounts || {}).xp_booster || 0)) * 0.25);
-    const earned = Math.round(3 * boostMult);
-    state.myScore = Number(state.myScore || 0) + earned;
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Uploading to CampusVault...'; }
     if (sb && state.user?.id) {
-      sb.from('cv_posts').insert({
+      let photoToSave = postPayload.photoImg || '';
+      if (photoToSave && photoToSave.length > 200000 && typeof cvCompressDataUrl === 'function') {
+        photoToSave = await cvCompressDataUrl(photoToSave, 900, 900, 0.78);
+      }
+      const { error } = await sb.from('cv_posts').insert({
         id: postPayload.id,
         author_id: state.user.id,
         author_name: anon ? 'Anonymous Student' : state.user.name,
@@ -85,15 +86,24 @@ function openCreatePostModal() {
         dms_off: postPayload.dmsOff,
         hide_likes: postPayload.hideLikes,
         pdf_name: postPayload.pdfName || null,
-        photo_img: (postPayload.photoImg && postPayload.photoImg.length < 350000) ? postPayload.photoImg : null,
+        photo_img: (photoToSave && photoToSave.length < 400000) ? photoToSave : null,
         reactions: postPayload.reactions,
         reposts: 0
-      }).then(({ error }) => {
-        if (error) { console.warn('Supabase post insert failed:', error.message); toast('Saved locally (sync error: ' + error.message + ')'); }
-        else if (typeof cvLoadPosts === 'function') cvLoadPosts();
       });
+      if (error) {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Publish Now'; }
+        toast('Upload failed: ' + error.message + ' — try again');
+        return;
+      }
     }
-    saveState(); closeModal(); nav('feed'); toast(`Post published live! +${earned} XP`);
+    state.lastPostAt = Date.now();
+    const boostMult = 1 + (Math.min(4, Number((state.shopCounts || {}).xp_booster || 0)) * 0.25);
+    const earned = Math.round(3 * boostMult);
+    state.myScore = Number(state.myScore || 0) + earned;
+    saveState();
+    if (typeof cvLoadPosts === 'function') await cvLoadPosts();
+    else state.posts.unshift(postPayload);
+    closeModal(); nav('feed'); toast(`✓ Published live for everyone! +${earned} XP`);
   });
 }
 
