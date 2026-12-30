@@ -335,7 +335,7 @@ async function cvLoadDms() {
     if (!Array.isArray(data) || !data.length) return;
     if (!Array.isArray(state.dms)) state.dms = [];
     const byPeer = new Map();
-    data.forEach(m => {
+    for (const m of data) {
       const fromMe = (m.sender_name || '').trim().toLowerCase() === me;
       const peerName = fromMe ? (m.receiver_name || 'Student') : (m.sender_name || 'Student');
       if (!byPeer.has(peerName.toLowerCase())) byPeer.set(peerName.toLowerCase(), { name: peerName, major: m.sender_major || 'ST', msgs: [] });
@@ -344,11 +344,11 @@ async function cvLoadDms() {
       byPeer.get(peerName.toLowerCase()).msgs.push({
         id: m.id,
         from: fromMe ? 'me' : 'them',
-        ...cvParseDmPayload(m.text),
+        ...cvParseDmPayload(await cvDecryptDmText(m.thread_key || [m.sender_name, m.receiver_name].map(x => String(x || '').trim().toLowerCase()).sort().join('__'), m.text)),
         time: timeLbl,
         seen: true
       });
-    });
+    }
     const lastRow = data[data.length - 1];
     if (lastRow && lastRow.created_at) window._cvLastDmIso = lastRow.created_at;
     byPeer.forEach((info, key) => {
@@ -560,7 +560,7 @@ function cvSubscribeRealtimeDms() {
   try {
     const me = state.user.name.trim().toLowerCase();
     _cvDmChannel = sb.channel('cv_messages_live')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_messages' }, payload => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_messages' }, async payload => {
         const m = payload?.new;
         if (!m) return;
         const sender = (m.sender_name || '').trim();
@@ -577,7 +577,7 @@ function cvSubscribeRealtimeDms() {
         }
         if (conv.msgs.some(x => x.id === m.id)) return;
         const t = new Date(m.created_at || Date.now());
-        conv.msgs.push({ id: m.id, from: fromMe ? 'me' : 'them', ...cvParseDmPayload(m.text), time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
+        conv.msgs.push({ id: m.id, from: fromMe ? 'me' : 'them', ...cvParseDmPayload(await cvDecryptDmText(m.thread_key || [sender, receiver].map(x => String(x || '').trim().toLowerCase()).sort().join('__'), m.text)), time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
         if (!fromMe) {
           const isOpenNow = state.view === 'messages' && state.activeDm === conv.id;
           conv.unread = isOpenNow ? 0 : (Number(conv.unread) || 0) + 1;
@@ -1012,7 +1012,12 @@ async function cvFlushDmQueue() {
   if (_cvDmFlushTimer) { clearTimeout(_cvDmFlushTimer); _cvDmFlushTimer = null; }
   if (!sb || !_cvDmOutQueue.length) return;
   const batch = _cvDmOutQueue.splice(0, 20);
-  const rows = batch.map(b => b.row);
+  const rows = await Promise.all(batch.map(async b => {
+    const encText = (typeof cvEncryptDmText === 'function' && b.row.thread_key)
+      ? await cvEncryptDmText(b.row.thread_key, b.row.text)
+      : b.row.text;
+    return { ...b.row, text: encText };
+  }));
   try {
     const { error } = await sb.from('cv_messages').insert(rows);
     const nowT = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -1074,5 +1079,61 @@ function cvQueueReactionSync(post) {
         }).eq('id', p.id)
       )).catch(() => {});
     }, 1200);
+  }
+}
+
+const _cvKeyCache = new Map();
+async function _cvGetThreadCryptoKey(threadKey) {
+  const tk = String(threadKey || 'default').trim().toLowerCase();
+  if (_cvKeyCache.has(tk)) return _cvKeyCache.get(tk);
+  if (!window.crypto || !window.crypto.subtle) return null;
+  const enc = new TextEncoder();
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode('CampusVault-DZ-DM-v1|' + tk));
+  const key = await crypto.subtle.importKey('raw', digest, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  _cvKeyCache.set(tk, key);
+  return key;
+}
+
+function _cvBufToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function _cvB64ToBuf(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+async function cvEncryptDmText(threadKey, plainText) {
+  const txt = String(plainText || '');
+  if (!txt || txt.startsWith('[CV_VOICE:') || txt.startsWith('[CV_ENC:')) return txt;
+  try {
+    const key = await _cvGetThreadCryptoKey(threadKey);
+    if (!key) return txt;
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(txt));
+    return `[CV_ENC:${_cvBufToB64(iv)}]${_cvBufToB64(ct)}`;
+  } catch (e) {
+    return txt;
+  }
+}
+
+async function cvDecryptDmText(threadKey, rawText) {
+  const txt = String(rawText || '');
+  const m = txt.match(/^\[CV_ENC:([A-Za-z0-9+/=]+)\]([A-Za-z0-9+/=]+)$/);
+  if (!m) return txt;
+  try {
+    const key = await _cvGetThreadCryptoKey(threadKey);
+    if (!key) return '🔒 Encrypted message';
+    const iv = _cvB64ToBuf(m[1]);
+    const ct = _cvB64ToBuf(m[2]);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return new TextDecoder().decode(pt);
+  } catch (e) {
+    return '🔒 Encrypted message';
   }
 }
