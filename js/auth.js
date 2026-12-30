@@ -1,3 +1,64 @@
+function openLanguagePickerModal(onDone) {
+  openModal(`
+    <div style="text-align:center;padding:8px 4px;">
+      <div style="width:48px;height:48px;margin:0 auto 12px;border-radius:14px;background:linear-gradient(135deg,#2563EB,#7C3AED);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:950;font-size:19px;">CV</div>
+      <h3 style="margin:0 0 6px;font-size:21px;">Welcome to CampusVault</h3>
+      <p class="muted" style="margin:0 0 16px;font-size:13.5px;">Choose your language · Choisis ta langue · اختر لغتك</p>
+      <div class="stack" style="gap:8px;">
+        <button type="button" class="btn btn-surface" data-pick-lang="en" style="justify-content:center;padding:12px;font-size:14.5px;font-weight:850;">🇬🇧 English</button>
+        <button type="button" class="btn btn-surface" data-pick-lang="fr" style="justify-content:center;padding:12px;font-size:14.5px;font-weight:850;">🇫🇷 Français</button>
+        <button type="button" class="btn btn-surface" data-pick-lang="ar" style="justify-content:center;padding:12px;font-size:14.5px;font-weight:850;">🇩🇿 العربية</button>
+      </div>
+    </div>
+  `);
+  document.querySelectorAll('[data-pick-lang]').forEach(b => b.addEventListener('click', () => {
+    state.lang = b.dataset.pickLang;
+    state.langChosen = true;
+    saveState();
+    closeModal();
+    renderAll();
+    toast(t('lang_updated'));
+    if (onDone) onDone();
+  }));
+}
+
+function openCheckEmailLinkModal(email, name, handle, cb) {
+  openModal(`
+    <div style="text-align:center;padding:8px 4px;">
+      <div style="font-size:44px;margin-bottom:8px;">📩</div>
+      <h3 style="margin:0 0 8px;font-size:20px;">Check your Gmail!</h3>
+      <p class="muted" style="margin:0 0 12px;font-size:13.5px;line-height:1.55;">
+        We sent a verification link to<br><strong style="color:var(--ink);">${esc(email)}</strong>
+      </p>
+      <div class="card-flat" style="background:var(--accent-soft);font-size:12.5px;line-height:1.5;margin-bottom:14px;">
+        Open your email and <strong>click the verification button/link</strong> — voilà, your account is verified and ready when you come back here!
+        <div class="subtle" style="margin-top:6px;">Tip: check your <strong>Spam / Junk</strong> folder if you don’t see it in 1 minute.</div>
+      </div>
+      <div class="stack" style="gap:8px;">
+        <button type="button" class="btn btn-accent" id="chkResendBtn">↻ Resend verification link</button>
+        <button type="button" class="btn btn-surface btn-sm" id="chkGoInBtn">Back to Sign In</button>
+      </div>
+    </div>
+  `);
+  document.getElementById('chkGoInBtn').addEventListener('click', () => openAuthModal(cb, 'signin', false));
+  document.getElementById('chkResendBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('chkResendBtn');
+    btn.disabled = true; btn.textContent = 'Sending...';
+    try {
+      const { error } = await sb.auth.resend({
+        type: 'signup',
+        email,
+        options: { emailRedirectTo: window.location.origin + '/' }
+      });
+      if (error) throw error;
+      toast('✓ New verification link sent to ' + email);
+    } catch (err) {
+      toast(err?.message || 'Could not resend link — wait a moment and try again.');
+    }
+    btn.disabled = false; btn.textContent = '↻ Resend verification link';
+  });
+}
+
 /* CampusVault: auth.js */
 /* CampusVault: auth.js */
 function openVerifyEmailOtpModal(email, name, handle, cb) {
@@ -140,10 +201,13 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
         const { data, error } = await sb.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name, username: cleanHandle, major: pickedMaj || '', birth_date: dobVal, referral_code: (new URLSearchParams(window.location.search).get('ref') || '').trim().replace(/^@/, '').toLowerCase() } }
+          options: {
+            emailRedirectTo: window.location.origin + '/',
+            data: { display_name: name, username: cleanHandle, major: pickedMaj || '', birth_date: dobVal, referral_code: (new URLSearchParams(window.location.search).get('ref') || '').trim().replace(/^@/, '').toLowerCase() }
+          }
         });
         if (error) throw error;
-        if (!data.session) { openVerifyEmailOtpModal(email, name, cleanHandle, cb); return; }
+        if (!data.session) { openCheckEmailLinkModal(email, name, cleanHandle, cb); return; }
         await cvSyncProfile(data.user);
         toast(`Welcome to CampusVault, ${name}!`);
       } else {

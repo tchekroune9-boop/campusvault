@@ -592,10 +592,15 @@ renderAll();
       } else {
         state.user = null; saveState();
         renderAll();
-        if (!state.user) openAuthModal(null, 'signin', false);
+        if (!state.langChosen && typeof openLanguagePickerModal === 'function') {
+          openLanguagePickerModal(() => { if (!state.user) openAuthModal(null, 'signin', false); });
+        } else if (!state.user) {
+          openAuthModal(null, 'signin', false);
+        }
       }
       sb.auth.onAuthStateChange(async (event, session) => {
         if (event === 'SIGNED_OUT') { state.user = null; saveState(); renderAll(); }
+        if (event === 'SIGNED_IN' && session?.user && window.location.hash.includes('access_token')) { await cvSyncProfile(session.user); renderAll(); toast('✓ Email verified! Welcome to CampusVault!'); history.replaceState(null, '', window.location.pathname); }
       });
     } catch (e) {
       if (!state.user) openAuthModal(null, 'signin', false);
