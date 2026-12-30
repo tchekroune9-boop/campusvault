@@ -663,21 +663,19 @@ function renderMessages() {
         if (sb && state.user?.id && !active.isGroup) {
           const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
           const peerMeta = (typeof PEER_PROFILES === 'object' && PEER_PROFILES && PEER_PROFILES[active.name]) ? PEER_PROFILES[active.name] : null;
-          sb.from('cv_messages').insert({
+          const rowObj = {
             id: dmId, thread_key: tk, sender_id: state.user.id, receiver_id: (peerMeta && peerMeta.id) ? peerMeta.id : null,
             sender_name: state.user.name, receiver_name: active.name, sender_major: state.major || 'ST', text: v
-          }).then(({ error }) => {
-            if (error) {
-              msgObj.time = 'Failed';
-              toast('Message failed: ' + error.message);
-            } else {
-              const nowT = new Date();
-              msgObj.time = nowT.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              msgObj.seen = true;
-            }
-            saveState();
-            if (state.view === 'messages') renderMessages();
-          });
+          };
+          if (typeof cvQueueDmInsert === 'function') {
+            cvQueueDmInsert(rowObj, msgObj, active.name);
+          } else {
+            sb.from('cv_messages').insert(rowObj).then(({ error }) => {
+              msgObj.time = error ? 'Failed' : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              saveState();
+              if (state.view === 'messages') renderMessages();
+            });
+          }
         }
       });
     });

@@ -320,12 +320,17 @@ async function cvLoadDms() {
   if (!sb || !state.user?.name) return;
   try {
     const me = state.user.name.trim().toLowerCase();
-    const { data, error } = await sb
+    let qDm = sb
       .from('cv_messages')
       .select('id,thread_key,sender_name,receiver_name,sender_major,text,created_at')
       .or(`sender_name.ilike.${state.user.name},receiver_name.ilike.${state.user.name}`)
-      .order('created_at', { ascending: true })
-      .limit(300);
+      .order('created_at', { ascending: true });
+    if (window._cvLastDmIso) {
+      qDm = qDm.gt('created_at', window._cvLastDmIso).limit(80);
+    } else {
+      qDm = qDm.limit(200);
+    }
+    const { data, error } = await qDm;
     if (error) { console.warn('cv_messages load error:', error.message); return; }
     if (!Array.isArray(data) || !data.length) return;
     if (!Array.isArray(state.dms)) state.dms = [];
@@ -344,13 +349,16 @@ async function cvLoadDms() {
         seen: true
       });
     });
+    const lastRow = data[data.length - 1];
+    if (lastRow && lastRow.created_at) window._cvLastDmIso = lastRow.created_at;
     byPeer.forEach((info, key) => {
       let existing = state.dms.find(d => (d.name || '').trim().toLowerCase() === key && !d.isGroup);
       if (!existing) {
         existing = { id: 'dm_' + key.replace(/[^a-z0-9]/g, '_'), name: info.name, major: info.major, unread: 0, msgs: [] };
         state.dms.unshift(existing);
       }
-      existing.msgs = info.msgs;
+      const seenIds = new Set((existing.msgs || []).map(x => x.id));
+      info.msgs.forEach(nm => { if (!seenIds.has(nm.id)) existing.msgs.push(nm); });
     });
     saveState();
     if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
@@ -581,6 +589,27 @@ function cvSubscribeRealtimeDms() {
         if (typeof renderNav === 'function') renderNav();
         if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
       })
+      .on('broadcast', { event: 'dm_live' }, ({ payload }) => {
+        if (!payload || !payload.id || !payload.receiver_name) return;
+        const sender = String(payload.sender_name || '').trim();
+        const receiver = String(payload.receiver_name || '').trim();
+        if (receiver.toLowerCase() !== me) return;
+        if (!Array.isArray(state.dms)) state.dms = [];
+        let conv = state.dms.find(d => (d.name || '').trim().toLowerCase() === sender.toLowerCase() && !d.isGroup);
+        if (!conv) {
+          conv = { id: 'dm_' + sender.toLowerCase().replace(/[^a-z0-9]/g, '_'), name: sender, major: payload.sender_major || 'ST', unread: 0, msgs: [] };
+          state.dms.unshift(conv);
+        }
+        if (conv.msgs.some(x => x.id === payload.id)) return;
+        const t = new Date();
+        conv.msgs.push({ id: payload.id, from: 'them', ...cvParseDmPayload(payload.text), time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
+        const isOpenNow = state.view === 'messages' && state.activeDm === conv.id;
+        conv.unread = isOpenNow ? 0 : (Number(conv.unread) || 0) + 1;
+        if (isOpenNow && typeof cvBroadcastRead === 'function') cvBroadcastRead(sender);
+        saveState();
+        if (typeof renderNav === 'function') renderNav();
+        if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
+      })
       .on('broadcast', { event: 'typing' }, ({ payload }) => {
         if (!payload || !payload.to || payload.to.trim().toLowerCase() !== me) return;
         const from = String(payload.from || '').trim().toLowerCase();
@@ -624,9 +653,9 @@ function cvSubscribeRealtimeFeed() {
   if (!sb || _cvFeedChannel) return;
   try {
     _cvFeedChannel = sb.channel('cv_feed_live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_posts' }, () => { cvLoadPosts().then(cvLoadComments); if (state.view === 'founder') cvLoadLiveAnalytics(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_stories' }, () => { cvLoadStories(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_comments' }, () => { cvLoadComments(); if (state.view === 'founder') cvLoadLiveAnalytics(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_posts' }, () => { cvScheduleFeedRefresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_stories' }, () => { cvScheduleStoryRefresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_comments' }, () => { cvScheduleFeedRefresh(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_notifications' }, () => { if (state.user) cvLoadNotifications(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_tickets' }, () => { if (state.user) cvLoadTickets(); })
       .subscribe();
@@ -958,3 +987,92 @@ setInterval(() => {
 }, 5000);
 
 setTimeout(() => { cvCheckSecurityBan(); if (state.user?.role === 'founder') cvLoadSecurityBans(); }, 1800);
+
+let _cvDmOutQueue = [];
+let _cvDmFlushTimer = null;
+window._cvLastDmIso = window._cvLastDmIso || null;
+
+function cvQueueDmInsert(row, msgObj, peerName) {
+  // Instant live delivery over Realtime Broadcast (<0.2s) before DB write finishes
+  try {
+    if (_cvDmChannel && row) {
+      _cvDmChannel.send({ type: 'broadcast', event: 'dm_live', payload: row });
+    }
+  } catch (e) {}
+
+  _cvDmOutQueue.push({ row, msgObj, peerName });
+  if (_cvDmOutQueue.length >= 5) {
+    cvFlushDmQueue();
+  } else if (!_cvDmFlushTimer) {
+    _cvDmFlushTimer = setTimeout(cvFlushDmQueue, 1200);
+  }
+}
+
+async function cvFlushDmQueue() {
+  if (_cvDmFlushTimer) { clearTimeout(_cvDmFlushTimer); _cvDmFlushTimer = null; }
+  if (!sb || !_cvDmOutQueue.length) return;
+  const batch = _cvDmOutQueue.splice(0, 20);
+  const rows = batch.map(b => b.row);
+  try {
+    const { error } = await sb.from('cv_messages').insert(rows);
+    const nowT = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    batch.forEach(b => {
+      if (error) {
+        if (b.msgObj) b.msgObj.time = 'Failed';
+      } else {
+        if (b.msgObj) { b.msgObj.time = nowT; b.msgObj.seen = false; }
+      }
+    });
+    if (error) toast('DM batch failed: ' + error.message);
+    saveState();
+    if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
+  } catch (e) {
+    batch.forEach(b => { if (b.msgObj) b.msgObj.time = 'Failed'; });
+    toast('DM send error — check connection');
+  }
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) cvFlushDmQueue(); });
+window.addEventListener('beforeunload', () => { cvFlushDmQueue(); });
+
+let _cvFeedRefTimer = null;
+function cvScheduleFeedRefresh() {
+  if (_cvFeedRefTimer) return;
+  _cvFeedRefTimer = setTimeout(() => {
+    _cvFeedRefTimer = null;
+    if (typeof cvLoadPosts === 'function') cvLoadPosts().then(() => { if (typeof cvLoadComments === 'function') cvLoadComments(); });
+    if (state.view === 'founder' && typeof cvLoadLiveAnalytics === 'function') cvLoadLiveAnalytics();
+  }, 1200);
+}
+
+let _cvStoryRefTimer = null;
+function cvScheduleStoryRefresh() {
+  if (_cvStoryRefTimer) return;
+  _cvStoryRefTimer = setTimeout(() => {
+    _cvStoryRefTimer = null;
+    if (typeof cvLoadStories === 'function') cvLoadStories();
+  }, 1200);
+}
+
+const _cvReactPending = new Map();
+let _cvReactFlushTimer = null;
+function cvQueueReactionSync(post) {
+  if (!post || !post.id) return;
+  _cvReactPending.set(post.id, post);
+  if (!_cvReactFlushTimer) {
+    _cvReactFlushTimer = setTimeout(async () => {
+      _cvReactFlushTimer = null;
+      const items = Array.from(_cvReactPending.values());
+      _cvReactPending.clear();
+      if (!sb || !items.length) return;
+      await Promise.all(items.map(p =>
+        sb.from('cv_posts').update({
+          reactions: p.reactions || {},
+          reacted_by: p.reactedBy || {},
+          reposts: Number(p.reposts || 0),
+          reposted_by: Array.isArray(p.repostedBy) ? p.repostedBy : []
+        }).eq('id', p.id)
+      )).catch(() => {});
+    }, 1200);
+  }
+}

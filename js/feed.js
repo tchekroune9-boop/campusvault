@@ -150,7 +150,7 @@ function renderFeed() {
             : `Rank #${myRank} · +${gap} pts to enter Top 3!`;
           const medals = ['🥇','🥈','🥉'];
           return `<div class="card" style="background:var(--amber-soft);border-color:var(--border);">
-            <div class="flex items-center justify-between mb-8"><strong>Your Feed Score</strong><span class="sticker st-dark" id="top3Countdown">Next Top 3 · 04:59:59</span></div>
+            <div class="flex items-center justify-between mb-8"><strong>Your Feed Score</strong><span class="sticker st-dark" id="top3Countdown">Next Top 3 (DZ) · --:--:--</span></div>
             <div class="flex items-center justify-between">
               <div><div style="font-size:26px;font-weight:950;">${myPts} pts</div><div class="subtle">${rankLine}</div></div>
               <button class="btn btn-dark btn-sm" id="btnSimTop3">Preview Pop-Up</button>
@@ -206,15 +206,21 @@ function renderFeed() {
   bindCommon(el);
 }
 
+function _cvUpdateAlgiersTop3Timer() {
+  const el = document.getElementById('top3Countdown');
+  if (!el) return;
+  // Synced strictly to Algeria time (Africa/Algiers, UTC+1 — resets at 00:00, 05:00, 10:00, 15:00, 20:00 DZ)
+  const DZ_OFFSET_MS = 3600 * 1000;
+  const FIVE_H = 5 * 3600 * 1000;
+  const dzNowMs = Date.now() + DZ_OFFSET_MS;
+  const msInDay = ((dzNowMs % 86400000) + 86400000) % 86400000;
+  const slotEnd = (Math.floor(msInDay / FIVE_H) + 1) * FIVE_H;
+  const rem = Math.max(0, slotEnd - msInDay);
+  const hh = String(Math.floor(rem / 3600000)).padStart(2, '0');
+  const mm = String(Math.floor((rem % 3600000) / 60000)).padStart(2, '0');
+  const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
+  el.textContent = `Next Top 3 (DZ) · ${hh}:${mm}:${ss}`;
+}
 if (!window._cvTop3Ticker) {
-  window._cvTop3Ticker = setInterval(() => {
-    const el = document.getElementById('top3Countdown');
-    if (!el) return;
-    const FIVE_H = 5 * 3600 * 1000;
-    const rem = Math.max(0, FIVE_H - (Date.now() % FIVE_H));
-    const hh = String(Math.floor(rem / 3600000)).padStart(2, '0');
-    const mm = String(Math.floor((rem % 3600000) / 60000)).padStart(2, '0');
-    const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
-    el.textContent = `Next Top 3 · ${hh}:${mm}:${ss}`;
-  }, 1000);
+  window._cvTop3Ticker = setInterval(_cvUpdateAlgiersTop3Timer, 1000);
 }
