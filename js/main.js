@@ -9,7 +9,57 @@ document.getElementById('btnTopNewPost').addEventListener('click', () => require
 document.getElementById('mobFab').addEventListener('click', () => requireAuth(openCreatePostModal));
 document.getElementById('btnTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode'); });
 document.getElementById('miniTimer').addEventListener('click', () => nav('study'));
-document.querySelectorAll('#langSwitch button').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.lang; saveState(); renderAll(); toast(t('lang_updated')); }));
+document.querySelectorAll('#langSwitch button').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.lang; saveState(); 
+async function cvLoadPosts() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb
+      .from('cv_posts')
+      .select('id,author_id,author_name,author_role,major,cat,text,tags,anon,dms_off,hide_likes,pdf_name,photo_img,reactions,reposts,created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) { console.warn('cv_posts load error:', error.message); return; }
+    if (Array.isArray(data)) {
+      const fmtTime = iso => {
+        try {
+          const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+          if (s < 60) return 'Just now';
+          if (s < 3600) return Math.floor(s / 60) + 'm ago';
+          if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+          return Math.floor(s / 86400) + 'd ago';
+        } catch (e) { return 'Recent'; }
+      };
+      state.posts = data.map(r => ({
+        id: r.id,
+        authorId: r.author_id,
+        author: r.anon ? 'Anonymous Student' : (r.author_name || 'Student'),
+        authorRole: r.anon ? null : (r.author_role || 'student'),
+        major: r.major || 'ST',
+        cat: r.cat || 'note',
+        text: r.text || '',
+        tags: Array.isArray(r.tags) ? r.tags : [],
+        anon: !!r.anon,
+        dmsOff: !!r.dms_off,
+        hideLikes: !!r.hide_likes,
+        pdfName: r.pdf_name || '',
+        photoImg: r.photo_img || '',
+        time: fmtTime(r.created_at),
+        reactions: r.reactions && typeof r.reactions === 'object' ? r.reactions : { '❤️': 0, '🔥': 0, '💡': 0 },
+        myReaction: null,
+        reposts: Number(r.reposts || 0),
+        reposted: false,
+        comments: []
+      }));
+      saveState();
+      if (state.view === 'feed' && typeof renderFeed === 'function') renderFeed();
+      if (state.view === 'home' && typeof renderHome === 'function') renderHome();
+    }
+  } catch (e) {
+    console.warn('cvLoadPosts exception:', e);
+  }
+}
+
+renderAll(); toast(t('lang_updated')); }));
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') { if (state.user?.role === 'founder' || state.user?.role === 'admin') { e.preventDefault(); openFounderCommandPrompt(); } } if (e.key === 'Escape') { if (!_modalLocked) closeModal(); closeDrawer(); } });
 let _cvRzT; window.addEventListener('resize', () => { clearTimeout(_cvRzT); _cvRzT = setTimeout(renderNav, 150); });
 
@@ -89,6 +139,7 @@ renderAll();
 (async () => {
   if (sb) {
     try {
+      await cvLoadPosts();
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         await cvSyncProfile(data.session.user);

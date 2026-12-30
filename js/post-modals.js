@@ -54,21 +54,45 @@ function openCreatePostModal() {
     }
     const rawTags = document.getElementById('npTags').value.trim();
     const tags = rawTags ? rawTags.split(/[\s,]+/).filter(Boolean).map(t => t.replace(/^#/, '')).slice(0, 5) : [];
-    state.posts.unshift({
+    const postPayload = {
       id: 'p' + Date.now(),
       author: anon ? 'Anonymous Student' : state.user.name,
+      authorRole: anon ? null : (state.user.role || 'student'),
       major: document.getElementById('npMaj').value,
       anon, dmsOff, hideLikes, photoImg, pdfName, tags,
       cat: document.getElementById('npCat').value,
       time: 'Just now',
       text: document.getElementById('npTxt').value.trim(),
       reactions: { '❤️': 0, '🔥': 0, '💡': 0 }, myReaction: null, reposts: 0, reposted: false, comments: []
-    });
+    };
+    state.posts.unshift(postPayload);
     state.lastPostAt = Date.now();
     const boostMult = 1 + (Math.min(4, Number((state.shopCounts || {}).xp_booster || 0)) * 0.25);
     const earned = Math.round(3 * boostMult);
     state.myScore = Number(state.myScore || 0) + earned;
-    saveState(); closeModal(); nav('feed'); toast(`Post published! +${earned} XP`);
+    if (sb && state.user?.id) {
+      sb.from('cv_posts').insert({
+        id: postPayload.id,
+        author_id: state.user.id,
+        author_name: anon ? 'Anonymous Student' : state.user.name,
+        author_role: anon ? 'student' : (state.user.role || 'student'),
+        major: postPayload.major,
+        cat: postPayload.cat,
+        text: postPayload.text,
+        tags: postPayload.tags,
+        anon: postPayload.anon,
+        dms_off: postPayload.dmsOff,
+        hide_likes: postPayload.hideLikes,
+        pdf_name: postPayload.pdfName || null,
+        photo_img: (postPayload.photoImg && postPayload.photoImg.length < 350000) ? postPayload.photoImg : null,
+        reactions: postPayload.reactions,
+        reposts: 0
+      }).then(({ error }) => {
+        if (error) { console.warn('Supabase post insert failed:', error.message); toast('Saved locally (sync error: ' + error.message + ')'); }
+        else if (typeof cvLoadPosts === 'function') cvLoadPosts();
+      });
+    }
+    saveState(); closeModal(); nav('feed'); toast(`Post published live! +${earned} XP`);
   });
 }
 
