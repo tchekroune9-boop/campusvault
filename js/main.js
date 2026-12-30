@@ -581,7 +581,7 @@ function cvSubscribeRealtimeDms() {
         if (!fromMe) {
           const isOpenNow = state.view === 'messages' && state.activeDm === conv.id;
           conv.unread = isOpenNow ? 0 : (Number(conv.unread) || 0) + 1;
-          if (isOpenNow && typeof cvBroadcastRead === 'function') cvBroadcastRead(sender);
+          if (isOpenNow && typeof cvBroadcastRead === 'function') cvBroadcastRead(sender); else if (typeof cvPlayDmChime === 'function') cvPlayDmChime();
           const previewTxt = String(m.text || '').startsWith('[CV_VOICE:') ? '🎤 Voice note' : (m.text || '').slice(0, 40);
           if (!isOpenNow) toast(`💬 ${peerName}: ${previewTxt}`);
         }
@@ -1135,5 +1135,128 @@ async function cvDecryptDmText(threadKey, rawText) {
     return new TextDecoder().decode(pt);
   } catch (e) {
     return '🔒 Encrypted message';
+  }
+}
+
+let _cvAudioCtx = null;
+let _cvRingIv = null;
+const _CV_BASE_TITLE = document.title || 'CampusVault — L1 University Ecosystem';
+
+function _cvGetAudioCtx() {
+  try {
+    if (!_cvAudioCtx) _cvAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (_cvAudioCtx.state === 'suspended') _cvAudioCtx.resume().catch(() => {});
+    return _cvAudioCtx;
+  } catch (e) { return null; }
+}
+
+function cvPlayDmChime() {
+  const ctx = _cvGetAudioCtx();
+  if (!ctx) return;
+  try {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(660, ctx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
+    g.gain.setValueAtTime(0.08, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + 0.23);
+  } catch (e) {}
+}
+
+function cvStartRingtone() {
+  cvStopRingtone();
+  const beep = () => {
+    const ctx = _cvGetAudioCtx();
+    if (!ctx) return;
+    try {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(523.25, ctx.currentTime);
+      o.frequency.setValueAtTime(659.25, ctx.currentTime + 0.16);
+      g.gain.setValueAtTime(0.11, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.36);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.38);
+    } catch (e) {}
+  };
+  beep();
+  _cvRingIv = setInterval(beep, 1800);
+}
+
+function cvStopRingtone() {
+  if (_cvRingIv) { clearInterval(_cvRingIv); _cvRingIv = null; }
+}
+
+function cvUpdateTabBadge() {
+  try {
+    const unreadDm = (state.dms || []).reduce((s, d) => s + (Number(d.unread) || 0), 0);
+    const unreadNf = (state.notifs || []).filter(n => !n.read).length;
+    const total = unreadDm + unreadNf;
+    document.title = total > 0 ? `(${total}) ${_CV_BASE_TITLE}` : _CV_BASE_TITLE;
+  } catch (e) {}
+}
+setInterval(cvUpdateTabBadge, 2000);
+
+async function cvSaveQaOnline(qObj) {
+  if (!sb || !state.user?.id || !qObj?.id) return;
+  try {
+    await sb.from('cv_qa').upsert({
+      id: qObj.id,
+      title: qObj.title || '',
+      body: qObj.body || '',
+      author_id: state.user.id,
+      author_name: qObj.author || state.user.name || 'Student',
+      major: qObj.major || state.major || 'ST',
+      votes: Number(qObj.votes || 1),
+      solved: false,
+      answers: Array.isArray(qObj.answers) ? qObj.answers : []
+    }, { onConflict: 'id' });
+  } catch (e) { console.warn('cvSaveQaOnline:', e); }
+}
+
+async function cvUpdateQaOnline(qObj) {
+  if (!sb || !qObj?.id) return;
+  try {
+    await sb.from('cv_qa').update({
+      answers: Array.isArray(qObj.answers) ? qObj.answers : [],
+      solved: (qObj.answers || []).some(a => a.accepted),
+      votes: Number(qObj.votes || 0)
+    }).eq('id', qObj.id);
+  } catch (e) { console.warn('cvUpdateQaOnline:', e); }
+}
+
+async function cvUploadResourcePdfOnline(file, meta) {
+  if (!sb || !state.user?.id) return { ok: false, error: 'Sign in required' };
+  const role = state.user?.role;
+  if (role !== 'founder' && role !== 'admin' && role !== 'moderator') {
+    return { ok: false, error: 'Only Founder / Admin / Moderator can upload PDFs' };
+  }
+  try {
+    const rid = 'r' + Date.now();
+    const safeName = String(file.name || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storagePath = `${meta.major || state.major}/${rid}_${safeName}`;
+    const up = await sb.storage.from('resources').upload(storagePath, file, { contentType: 'application/pdf', upsert: true });
+    if (up.error) return { ok: false, error: up.error.message };
+    const pub = sb.storage.from('resources').getPublicUrl(storagePath);
+    const url = pub?.data?.publicUrl || '';
+    const { error } = await sb.from('cv_resources').insert({
+      id: rid,
+      major: meta.major || state.major || 'ST',
+      mod_id: meta.modId || '',
+      type: meta.type || 'EXAM',
+      title: meta.title || file.name,
+      year: Number(meta.year || 2026),
+      url,
+      author_name: state.user.name || 'CAMPUSVAULT',
+      desc: meta.desc || 'Uploaded via CampusVault'
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, id: rid, url };
+  } catch (e) {
+    return { ok: false, error: e.message || 'Upload failed' };
   }
 }

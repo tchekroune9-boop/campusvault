@@ -24,6 +24,7 @@ function _cvStopCallMedia() {
 }
 
 function _cvRemoveIncomingPopup() {
+  if (typeof cvStopRingtone === 'function') cvStopRingtone();
   if (_cvIncomingPopup && _cvIncomingPopup.parentNode) _cvIncomingPopup.remove();
   _cvIncomingPopup = null;
 }
@@ -99,6 +100,7 @@ function _cvShowIncomingCallPopup(fromName, mode, callId) {
   `;
   document.body.appendChild(wrap);
   _cvIncomingPopup = wrap;
+  if (typeof cvStartRingtone === 'function') cvStartRingtone();
 
   wrap.querySelector('#cvDecCallBtn').addEventListener('click', () => {
     _cvSendSignal({ type: 'decline', to: fromName, from: state.user?.name || 'Student', callId });
@@ -266,6 +268,7 @@ async function openCallModal(targetName, isGroup, mode) {
 setInterval(() => { if (sb && state.user?.name && !_cvCallChannel) _cvEnsureCallChannel(); }, 2500);
 
 let replyDraft = null;
+let _dmMobileOpenChat = false;
 function renderMessages() {
   const filtered = state.dms.filter(d => {
     if (state.dmTab === 'requests') return d.request && !d.archived;
@@ -288,7 +291,7 @@ function renderMessages() {
       <button class="chip" style="border-color:var(--accent);color:var(--accent);" data-nav="communities">👥 Communities (${state.communities.length})</button>
     </div>
     <div class="dm-shell">
-      <div class="dm-list">
+      <div class="dm-list ${_dmMobileOpenChat ? 'mobile-hide' : ''}">
         ${filtered.length ? filtered.map(c => `<button class="dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}">
           <span class="avatar" style="background:${mj(c.major).color}">${c.isGroup ? 'G' : c.name.slice(0,2).toUpperCase()}</span>
           <div style="flex:1;min-width:0;">
@@ -298,10 +301,11 @@ function renderMessages() {
           ${c.unread ? `<span class="sticker st-coral">${c.unread}</span>` : ''}
         </button>`).join('') : `<div class="subtle" style="padding:20px;">No conversations in this tab.</div>`}
       </div>
-      <div class="dm-chat">
+      <div class="dm-chat ${!_dmMobileOpenChat ? 'mobile-hide' : ''}">
         ${active ? `
           <div style="padding:11px 14px;border-bottom:1.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div class="flex items-center gap-8">
+              <button type="button" class="ig-mobile-back" id="dmMobBackBtn" title="Back to chats">←</button>
               ${active.isGroup ? `<strong>${esc(active.name)}</strong>` : `<button type="button" class="link-btn" style="font-size:14.5px;font-weight:900;" data-view-profile="${esc(active.name)}" data-view-maj="${esc(active.major)}">${esc(active.name)}</button>`}
               <span class="sticker st-soft">${active.isGroup ? 'Group' : active.major}</span>
               ${active.online && state.profile.showOnline ? '<span class="subtle">Online</span>' : ''}
@@ -384,21 +388,23 @@ function renderMessages() {
           </div>
           <form class="dm-compose" id="dmForm">
             ${replyDraft ? `<div class="flex items-center justify-between subtle" style="background:var(--soft);padding:4px 8px;border-radius:8px;"><span>Replying to: "${esc(replyDraft)}"</span><button type="button" id="clrReply">×</button></div>` : ''}
-            <div class="flex gap-8 items-center">
-              <button type="button" class="icon-btn" id="dmPhotoBtn" title="Send photo (Normal / 1× / 2×)">📷</button>
-              <button type="button" class="icon-btn" id="dmPdfBtn" title="Send PDF (Save-only)">📄</button>
-              <button type="button" class="icon-btn" id="dmVoiceBtn" title="Record Voice Note (15–60s)">🎤</button>
-              <button type="button" class="icon-btn" id="dmEmojiBtn" title="Add emoji">😀</button>
-              <input class="input" id="dmInp" placeholder="Type a message...">
-              <button class="btn btn-accent btn-sm" type="submit">Send</button>
+            <div class="dm-pill-bar">
+              <button type="button" class="ig-icon-circle" id="dmPhotoBtn" title="Send photo">📷</button>
+              <input class="input" id="dmInp" placeholder="Message..." style="flex:1;min-width:0;">
+              <button type="button" class="ig-icon-circle" id="dmVoiceBtn" title="Voice Note">🎤</button>
+              <button type="button" class="ig-icon-circle" id="dmPdfBtn" title="Send PDF">📄</button>
+              <button type="button" class="ig-icon-circle" id="dmEmojiBtn" title="Emoji">😀</button>
+              <button class="btn btn-accent btn-sm" type="submit" style="border-radius:999px;padding:7px 14px;">Send</button>
             </div>
           </form>` : `<div class="subtle" style="padding:40px;text-align:center;">Select a conversation</div>`}
       </div>
     </div>
   `;
   el.querySelectorAll('[data-dmt]').forEach(b => b.addEventListener('click', () => { state.dmTab = b.dataset.dmt; saveState(); renderMessages(); }));
+  const _mb = document.getElementById('dmMobBackBtn'); if (_mb) _mb.addEventListener('click', () => { _dmMobileOpenChat = false; renderMessages(); });
   el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => {
     state.activeDm = b.dataset.dm;
+    _dmMobileOpenChat = true;
     const c = state.dms.find(x => x.id === state.activeDm);
     if (c) {
       c.unread = 0;

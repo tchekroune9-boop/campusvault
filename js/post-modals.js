@@ -3,158 +3,248 @@
 function openCreatePostModal() {
   const isFounder = state.user?.role === 'founder';
   const COOLDOWN_MS = 3 * 3600 * 1000;
-  const elapsed = Date.now() - Number(state.lastPostAt || 0);
-  const remaining = isFounder ? 0 : Math.max(0, COOLDOWN_MS - elapsed);
-  const fmtWait = ms => { const m = Math.ceil(ms / 60000); const h = Math.floor(m / 60); const rm = m % 60; return h > 0 ? `${h}h ${rm}m` : `${rm}m`; };
-  let anon = false, dmsOff = false, hideLikes = false, photoImg = '', pdfName = '';
-  const cooldownBanner = isFounder
-    ? `<div class="card-flat" style="background:linear-gradient(135deg,rgba(245,208,97,.18),transparent);border:1.5px solid #D4A017;font-size:12px;font-weight:800;margin-bottom:8px;">👑 Founder Pass — post anytime with no cooldown</div>`
-    : remaining > 0
-      ? `<div class="card-flat" style="background:var(--amber-soft);border:1.5px solid #D97706;font-size:12px;font-weight:800;margin-bottom:8px;">⏳ Rate limit active: next post available in ${fmtWait(remaining)} (max 1 post every 3h)</div>`
-      : `<div class="subtle" style="font-size:11.5px;margin-bottom:8px;">Max 1 post every 3 hours · Earn <strong>+3 XP</strong> per post</div>`;
-  openModal(`<div class="modal-head"><h3>Publish Post</h3><button class="icon-btn" id="clNp">×</button></div>${cooldownBanner}
-    <form id="npF" class="stack">
-      <div class="grid-2"><select class="select" id="npCat"><option value="note">Text / Study Tip</option><option value="question">Question</option><option value="resource">Resource Share</option><option value="announcement">Announcement</option></select><select class="select" id="npMaj">${Object.values(MAJORS).map(x=>`<option value="${x.code}" ${x.code===state.major?'selected':''}>${x.code}</option>`).join('')}</select></div>
-      <textarea class="textarea" id="npTxt" required placeholder="Share notes, study tips, or campus updates..."></textarea>
-      <div class="flex gap-8 wrap items-center">
-        <label class="btn btn-surface btn-sm" style="cursor:pointer;">📷 Add Photo<input type="file" id="npPhoto" accept="image/*" hidden></label>
-        <label class="btn btn-surface btn-sm" style="cursor:pointer;">📄 Attach PDF<input type="file" id="npPdf" accept="application/pdf" hidden></label>
-        <span class="subtle" id="npAttachInfo"></span>
-      </div>
-      <input class="input" id="npTags" placeholder="Hashtags (e.g. #Analyse1 #ST_L1 #ExamPrep)">
-      <div class="card-flat stack" style="gap:8px;background:var(--soft);">
-        <strong style="font-size:12.5px;">Privacy & Interaction Settings</strong>
-        <button type="button" class="switch-row" id="npDmOff"><div><strong>Remove Message Button</strong><div class="subtle">Turn off DMs from this post.</div></div><span class="switch" id="npDmSw"></span></button>
-        <button type="button" class="switch-row" id="npHideLikes"><div><strong>Hide Like Count</strong><div class="subtle">Others won't see total likes.</div></div><span class="switch" id="npHlSw"></span></button>
-        <button type="button" class="switch-row" id="npAnon"><div><strong>Post Anonymously</strong><div class="subtle">Hide name & avatar (DMs auto-off).</div></div><span class="switch" id="npSw"></span></button>
-      </div>
-      <button class="btn btn-accent" type="submit" ${(!isFounder && remaining > 0) ? "disabled" : ""}>${(!isFounder && remaining > 0) ? "⏳ Wait " + fmtWait(remaining) : "Publish Now"}</button>
-    </form>`);
-  document.getElementById('clNp').addEventListener('click', closeModal);
-  document.getElementById('npDmOff').addEventListener('click', () => { dmsOff = !dmsOff; document.getElementById('npDmSw').classList.toggle('on', dmsOff); });
-  document.getElementById('npHideLikes').addEventListener('click', () => { hideLikes = !hideLikes; document.getElementById('npHlSw').classList.toggle('on', hideLikes); });
-  document.getElementById('npAnon').addEventListener('click', () => {
-    anon = !anon;
-    document.getElementById('npSw').classList.toggle('on', anon);
-    if (anon) { dmsOff = true; document.getElementById('npDmSw').classList.add('on'); }
-  });
-  document.getElementById('npPhoto').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader(); r.onload = () => { photoImg = r.result; document.getElementById('npAttachInfo').textContent = 'Photo: ' + f.name; }; r.readAsDataURL(f);
-  });
-  document.getElementById('npPdf').addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return;
-    pdfName = f.name; document.getElementById('npAttachInfo').textContent = (photoImg ? 'Photo + ' : '') + 'PDF: ' + f.name;
-  });
-  document.getElementById('npF').addEventListener('submit', async e => {
-    e.preventDefault();
-    if (!isFounder && (Date.now() - Number(state.lastPostAt || 0)) < COOLDOWN_MS) {
-      toast(`⏳ Wait ${fmtWait(COOLDOWN_MS - (Date.now() - Number(state.lastPostAt || 0)))} before posting again (1 post / 3h).`);
+  if (!isFounder && state.lastPostAt) {
+    const waitMs = COOLDOWN_MS - (Date.now() - Number(state.lastPostAt));
+    if (waitMs > 0) {
+      const hh = Math.floor(waitMs / 3600000);
+      const mm = Math.ceil((waitMs % 3600000) / 60000);
+      toast(`⏳ Wait ${hh ? hh + 'h ' : ''}${mm}m before posting again (3h cooldown)`);
       return;
     }
-    const rawTags = document.getElementById('npTags').value.trim();
-    const tags = rawTags ? rawTags.split(/[\s,]+/).filter(Boolean).map(t => t.replace(/^#/, '')).slice(0, 5) : [];
-    const postPayload = {
-      id: 'p' + Date.now(),
-      author: anon ? 'Anonymous Student' : state.user.name,
-      authorRole: anon ? null : (state.user.role || 'student'),
-      major: document.getElementById('npMaj').value,
-      anon, dmsOff, hideLikes, photoImg, pdfName, tags,
-      cat: document.getElementById('npCat').value,
-      time: 'Just now',
-      text: document.getElementById('npTxt').value.trim(),
-      reactions: { '❤️': 0, '🔥': 0, '💡': 0 }, myReaction: null, reposts: 0, reposted: false, comments: []
-    };
-    const submitBtn = e.target.querySelector('button[type="submit"]');
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '⏳ Uploading to CampusVault...'; }
-    if (sb && state.user?.id) {
-      let photoToSave = postPayload.photoImg || '';
-      if (photoToSave && photoToSave.length > 200000 && typeof cvCompressDataUrl === 'function') {
-        photoToSave = await cvCompressDataUrl(photoToSave, 900, 900, 0.78);
+  }
+  const m = mj();
+  let mediaTab = 'photo', photoData = '', pdfName = '', caption = '', tags = ['#L1', '#' + m.code], anon = false, dmsOff = false, hideLikes = false, commentsOff = false, pollOn = false;
+  const SUGGESTED_TAGS = ['#TD4', '#AmphiA', '#ExamPrep', '#Summary', '#Cours'];
+
+  const renderModal = () => {
+    const authorNm = anon ? 'Anonymous Student' : (state.user?.name || state.profile?.name || 'Student');
+    const liveAv = anon ? '' : (state.profile?.avatarImg || '');
+    openModal(`
+      <div class="modal-head">
+        <div class="flex items-center gap-8">
+          <span class="brand-mark" style="width:28px;height:28px;font-size:11px;border-radius:8px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:900;">CV</span>
+          <div><h3 style="margin:0;">Create &amp; Publish Post</h3><div class="subtle" style="font-size:11px;">${isFounder ? '👑 Founder · No cooldown' : 'L1 Campus Feed'}</div></div>
+        </div>
+        <button class="icon-btn" id="clCp">×</button>
+      </div>
+      <div class="post-studio-grid">
+        <div class="stack" style="gap:10px;">
+          <div class="story-studio-card stack" style="gap:8px;">
+            <div class="flex items-center justify-between wrap gap-6">
+              <strong style="font-size:13px;">1. Photo or Study File</strong>
+              <span class="sticker st-blue" style="font-size:10px;">${esc(m.code)} · L1</span>
+            </div>
+            <div class="pill-row">
+              <button type="button" class="chip ${mediaTab==='photo'?'active':''}" data-pmtab="photo">📷 Photo</button>
+              <button type="button" class="chip ${mediaTab==='pdf'?'active':''}" data-pmtab="pdf">📄 Attach PDF</button>
+              <button type="button" class="chip ${pollOn?'active':''}" id="pmTogglePoll">📊 Poll</button>
+            </div>
+            ${mediaTab === 'photo' ? `
+              <label style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px;border:1.5px dashed var(--border);border-radius:12px;background:var(--bg);cursor:pointer;text-align:center;">
+                <span style="font-size:18px;">📤</span>
+                <span style="font-size:12.5px;font-weight:800;">${photoData ? 'Change Photo' : 'Browse Photo from Device'}</span>
+                <span class="subtle" style="font-size:11px;">Auto-compressed for fast upload</span>
+                <input type="file" id="cpPhotoInp" accept="image/*" hidden>
+              </label>
+              ${photoData ? `<div class="flex items-center justify-between gap-8" style="background:var(--soft);padding:6px 10px;border-radius:10px;"><div class="flex items-center gap-8"><img src="${photoData}" alt="" style="width:38px;height:38px;object-fit:cover;border-radius:8px;border:1px solid var(--border);"><strong style="font-size:12px;">Photo ready</strong></div><button type="button" class="btn btn-surface btn-sm" id="cpClrPhoto">Remove</button></div>` : ''}
+            ` : `
+              <input class="input" id="cpPdfInp" value="${esc(pdfName)}" placeholder="PDF title (e.g. Analyse_1_TD4.pdf) — Save-only">
+            `}
+            ${pollOn ? `<div class="grid-2" style="gap:6px;"><input class="input" id="cpPollA" placeholder="Option 1 (e.g. Yes)"><input class="input" id="cpPollB" placeholder="Option 2 (e.g. No)"></div>` : ''}
+          </div>
+
+          <div class="story-studio-card stack" style="gap:8px;">
+            <div class="flex items-center justify-between"><strong style="font-size:13px;">2. Caption &amp; Hashtags</strong><span class="subtle" id="cpCharCnt">${caption.length} / 1000</span></div>
+            <textarea class="textarea" id="cpTxt" maxlength="1000" placeholder="Share study notes, tips, questions, or updates..." style="min-height:74px;">${esc(caption)}</textarea>
+            <div class="flex gap-6 wrap">${tags.map((t, idx) => `<span class="sticker st-blue" style="font-size:10.5px;cursor:pointer;" data-rm-tag="${idx}">${esc(t)} ×</span>`).join('')}</div>
+            <div class="flex gap-6">
+              <input class="input" id="cpTagInp" placeholder="Add hashtag (e.g. AmphiA)">
+              <button type="button" class="btn btn-dark btn-sm" id="cpAddTag">+ Add</button>
+            </div>
+            <div class="flex gap-6 wrap items-center"><span class="subtle" style="font-size:11px;">Suggested:</span>${SUGGESTED_TAGS.map(st => `<button type="button" class="chip" style="font-size:10.5px;padding:3px 8px;" data-sug-tag="${st}">${st}</button>`).join('')}</div>
+          </div>
+
+          <div class="story-studio-card">
+            <strong style="font-size:13px;display:block;margin-bottom:4px;">3. Post Settings &amp; Privacy</strong>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Remove Message Button</strong><div class="subtle" style="font-size:11px;">Turn off DMs on this post</div></div><button type="button" class="ig-switch ${dmsOff?'on':''}" id="swDms"></button></div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Hide Like Count</strong><div class="subtle" style="font-size:11px;">Others won't see total likes</div></div><button type="button" class="ig-switch ${hideLikes?'on':''}" id="swLikes"></button></div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Turn Off Commenting</strong><div class="subtle" style="font-size:11px;">Disable replies on this post</div></div><button type="button" class="ig-switch ${commentsOff?'on':''}" id="swCmt"></button></div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Post Anonymously</strong><div class="subtle" style="font-size:11px;">Hide your name &amp; avatar</div></div><button type="button" class="ig-switch ${anon?'on':''}" id="swAnon"></button></div>
+          </div>
+
+          <button type="button" class="btn btn-accent" id="cpPubBtn" style="width:100%;padding:11px;font-size:14px;">Publish Now →</button>
+        </div>
+
+        <div class="story-studio-card stack" style="gap:8px;position:sticky;top:0;">
+          <div class="flex items-center justify-between"><strong style="font-size:12.5px;">Live Feed Preview</strong><span class="sticker st-amber" style="font-size:10px;">Preview</span></div>
+          <div class="card-flat stack" style="gap:8px;background:var(--surface);">
+            <div class="flex items-center gap-8">
+              <span class="avatar" style="width:32px;height:32px;font-size:11px;overflow:hidden;background:${anon?'#6B7280':m.color};">${liveAv ? `<img src="${liveAv}" style="width:100%;height:100%;object-fit:cover;">` : (anon ? '?' : esc(authorNm.slice(0,2).toUpperCase()))}</span>
+              <div><strong style="font-size:13px;">${esc(authorNm)}</strong><div class="subtle" style="font-size:10.5px;">Just now · ${esc(m.code)}</div></div>
+            </div>
+            <div id="cpPrevTxt" style="font-size:13px;line-height:1.45;white-space:pre-wrap;">${esc(caption || 'Your post caption will appear here...')}</div>
+            <div class="flex gap-6 wrap">${tags.map(t => `<span style="color:var(--accent);font-size:11.5px;font-weight:800;">${esc(t)}</span>`).join('')}</div>
+            ${photoData ? `<img src="${photoData}" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;border:1.5px solid var(--border);">` : ''}
+            ${pdfName ? `<div class="post-pdf-pill"><span class="dm-pdf-ico">PDF</span><strong style="font-size:12px;">${esc(pdfName)}</strong></div>` : ''}
+            <div class="flex items-center justify-between subtle" style="font-size:11px;border-top:1px solid var(--border-soft);padding-top:6px;">
+              <span>${hideLikes ? '❤️ Likes hidden' : '❤️ 0  🔥 0  💡 0'}</span>
+              <span>${commentsOff ? 'Comments off' : '💬 0'} · ${dmsOff || anon ? 'DMs off' : '✉ DM'}</span>
+            </div>
+          </div>
+        </div>
+      </div>`);
+
+    document.getElementById('clCp').addEventListener('click', closeModal);
+    document.querySelectorAll('[data-pmtab]').forEach(b => b.addEventListener('click', () => { mediaTab = b.dataset.pmtab; renderModal(); }));
+    document.getElementById('pmTogglePoll').addEventListener('click', () => { pollOn = !pollOn; renderModal(); });
+    const pi = document.getElementById('cpPhotoInp');
+    if (pi) pi.addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { photoData = rd.result; renderModal(); }; rd.readAsDataURL(f); });
+    const clrP = document.getElementById('cpClrPhoto'); if (clrP) clrP.addEventListener('click', () => { photoData = ''; renderModal(); });
+    const pdfI = document.getElementById('cpPdfInp'); if (pdfI) pdfI.addEventListener('input', e => { pdfName = e.target.value; });
+    const tx = document.getElementById('cpTxt');
+    if (tx) tx.addEventListener('input', e => {
+      caption = e.target.value;
+      const cc = document.getElementById('cpCharCnt'); if (cc) cc.textContent = `${caption.length} / 1000`;
+      const pv = document.getElementById('cpPrevTxt'); if (pv) pv.textContent = caption || 'Your post caption will appear here...';
+    });
+    document.getElementById('cpAddTag').addEventListener('click', () => {
+      const inp = document.getElementById('cpTagInp');
+      const v = (inp.value || '').trim().replace(/^#/, '');
+      if (!v) return;
+      const t = '#' + v;
+      if (!tags.includes(t)) tags.push(t);
+      renderModal();
+    });
+    document.querySelectorAll('[data-sug-tag]').forEach(b => b.addEventListener('click', () => {
+      if (!tags.includes(b.dataset.sugTag)) tags.push(b.dataset.sugTag);
+      renderModal();
+    }));
+    document.querySelectorAll('[data-rm-tag]').forEach(b => b.addEventListener('click', () => { tags.splice(Number(b.dataset.rmTag), 1); renderModal(); }));
+    document.getElementById('swDms').addEventListener('click', () => { dmsOff = !dmsOff; renderModal(); });
+    document.getElementById('swLikes').addEventListener('click', () => { hideLikes = !hideLikes; renderModal(); });
+    document.getElementById('swCmt').addEventListener('click', () => { commentsOff = !commentsOff; renderModal(); });
+    document.getElementById('swAnon').addEventListener('click', () => { anon = !anon; renderModal(); });
+
+    document.getElementById('cpPubBtn').addEventListener('click', async () => {
+      if (!caption.trim() && !photoData && !pdfName.trim()) { toast('Add a caption, photo, or PDF first!'); return; }
+      const btn = document.getElementById('cpPubBtn');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading to CampusVault...'; }
+      const pid = 'p' + Date.now();
+      const pollA = document.getElementById('cpPollA')?.value?.trim();
+      const pollB = document.getElementById('cpPollB')?.value?.trim();
+      const poll = (pollOn && pollA && pollB) ? [{ id: 'o1', label: pollA, votes: 0 }, { id: 'o2', label: pollB, votes: 0 }] : null;
+      let imgToSave = photoData || '';
+      if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
+        imgToSave = await cvCompressDataUrl(imgToSave, 900, 900, 0.78);
       }
-      const { error } = await sb.from('cv_posts').insert({
-        id: postPayload.id,
-        author_id: state.user.id,
-        author_name: anon ? 'Anonymous Student' : state.user.name,
-        author_role: anon ? 'student' : (state.user.role || 'student'),
-        author_avatar: (!anon && state.profile?.avatarImg && state.profile.avatarImg.length < 300000) ? state.profile.avatarImg : null,
-        major: postPayload.major,
-        cat: postPayload.cat,
-        text: postPayload.text,
-        tags: postPayload.tags,
-        anon: postPayload.anon,
-        dms_off: postPayload.dmsOff,
-        hide_likes: postPayload.hideLikes,
-        pdf_name: postPayload.pdfName || null,
-        photo_img: (photoToSave && photoToSave.length < 400000) ? photoToSave : null,
-        reactions: postPayload.reactions,
-        reposts: 0
-      });
-      if (error) {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Publish Now'; }
-        toast('Upload failed: ' + error.message + ' — try again');
-        return;
+      const postObj = {
+        id: pid, author: state.user?.name || 'Student', authorAvatar: anon ? '' : (state.profile?.avatarImg || ''),
+        authorRole: state.user?.role || 'student', major: m.code, cat: pdfName ? 'resource' : 'discussion',
+        anon, dmsOff: anon || dmsOff, hideLikes, commentsOff,
+        text: caption.trim(), tags, photoImg: imgToSave, pdfName: pdfName.trim(),
+        poll, time: 'Just now', reactions: { '❤️': 0, '🔥': 0, '💡': 0 }, reactedBy: {},
+        reposts: 0, repostedBy: [], comments: []
+      };
+      if (sb && state.user?.id) {
+        const { error } = await sb.from('cv_posts').insert({
+          id: pid, author_id: state.user.id, author_name: postObj.author,
+          author_avatar: postObj.authorAvatar || null, author_role: postObj.authorRole,
+          major: postObj.major, cat: postObj.cat, anon: postObj.anon, dms_off: postObj.dmsOff,
+          hide_likes: postObj.hideLikes, text: postObj.text, tags: postObj.tags,
+          photo_img: imgToSave || null, pdf_name: postObj.pdfName || null,
+          poll: postObj.poll, reactions: postObj.reactions, reacted_by: {}, reposts: 0, reposted_by: []
+        });
+        if (error) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Publish Now →'; }
+          toast('Upload failed: ' + error.message);
+          return;
+        }
       }
-    }
-    state.lastPostAt = Date.now();
-    const boostMult = 1 + (Math.min(4, Number((state.shopCounts || {}).xp_booster || 0)) * 0.25);
-    const earned = Math.round(3 * boostMult);
-    state.myScore = Number(state.myScore || 0) + earned;
-    saveState();
-    if (typeof cvLoadPosts === 'function') await cvLoadPosts();
-    else state.posts.unshift(postPayload);
-    closeModal(); nav('feed'); toast(`✓ Published live for everyone! +${earned} XP`);
-  });
+      state.posts.unshift(postObj);
+      if (!isFounder) state.lastPostAt = Date.now();
+      state.myScore = (Number(state.myScore) || 0) + 3;
+      saveState(); closeModal(); renderFeed(); toast('✓ Published to CampusVault! (+3 XP)');
+    });
+  };
+  renderModal();
 }
 
 function openCreateStoryModal() {
   const bgs = [
-    'linear-gradient(135deg,#2563EB,#1E3A8A)',
-    'linear-gradient(135deg,#7C3AED,#4C1D95)',
-    'linear-gradient(135deg,#16A34A,#14532D)',
-    'linear-gradient(135deg,#D97706,#92400E)',
-    'linear-gradient(135deg,#E11D48,#881337)'
+    'linear-gradient(135deg,#2563EB,#7C3AED)',
+    'linear-gradient(135deg,#16A34A,#0D9488)',
+    'linear-gradient(135deg,#E11D48,#F59E0B)',
+    'linear-gradient(135deg,#1A1816,#3F3F46)',
+    'linear-gradient(135deg,#D97706,#92400E)'
   ];
-  const stickers = [state.major + ' · Amphi A', 'Library Table 4', 'Exam Prep Mode', 'Need Study Buddy', ''];
-  let pickedBg = bgs[0], pickedImg = '', pickedSticker = stickers[0], pickedAud = 'All L1 Campus', allowReplies = true;
+  const stickers = ['ST · Amphi A', 'Ask me anything', 'Who ready for TD?', 'L1 Study Squad', 'Exam Mode', ''];
+  let pickedBg = bgs[0], pickedImg = '', pickedSticker = stickers[0], pickedAud = 'Everyone (L1)', allowReplies = true, allowShare = true, saveArchive = false;
+  let cap = 'Analyse 1 cramming! Drop your questions below.';
 
   const renderStoryModal = () => {
-    const cap = (document.getElementById('stTextInp')?.value) ?? 'Analyse 1 cramming session! Drop your questions below.';
-    openModal(`<div class="modal-head"><h3>Create Campus Story · 24h</h3><button class="icon-btn" id="clStCr">×</button></div>
+    const nm = state.user?.name || state.profile?.name || 'Student';
+    openModal(`
+      <div class="modal-head">
+        <div class="flex items-center gap-8">
+          <span class="brand-mark" style="width:28px;height:28px;font-size:11px;border-radius:8px;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:900;">CV</span>
+          <div><h3 style="margin:0;">Story Studio · 24h</h3><div class="subtle" style="font-size:11px;">Live preview &amp; privacy controls</div></div>
+        </div>
+        <button class="icon-btn" id="clStCr">×</button>
+      </div>
       <div class="story-create-grid">
         <div class="story-preview-frame" id="stPrevBox" style="background:${pickedImg ? `url('${pickedImg}') center/cover` : pickedBg};">
           <div class="flex items-center justify-between">
-            <span class="sticker" style="background:rgba(255,255,255,0.92);color:#1A1816;font-size:10px;">${esc((state.user?.name || state.profile.name).slice(0,12))} · ${state.major}</span>
-            <span class="sticker st-amber" style="font-size:10px;">24h</span>
+            <span class="sticker" style="background:rgba(255,255,255,0.92);color:#1A1816;font-size:10px;">${esc(nm.slice(0,12))} · ${esc(state.major)}</span>
+            <span class="sticker st-amber" style="font-size:10px;">${pickedAud === 'Close Friends' ? '★ Close' : '24h'}</span>
           </div>
           <div class="stack" style="gap:8px;">
             ${pickedSticker ? `<span class="story-sticker-pill">${esc(pickedSticker)}</span>` : ''}
             <div class="story-caption-bubble" id="stPrevText">${esc(cap || 'Your story caption...')}</div>
           </div>
-          <div class="subtle" style="color:rgba(255,255,255,0.9);text-align:center;font-size:11px;">${esc(pickedAud)} · ${allowReplies ? 'Replies On' : 'Replies Off'}</div>
+          <div class="flex items-center justify-between" style="font-size:11px;color:rgba(255,255,255,0.95);">
+            <span>${allowReplies ? 'Replies On' : 'Replies Off'}</span>
+            <span>${esc(pickedAud)}</span>
+          </div>
         </div>
-        <div class="stack" style="gap:12px;">
-          <div class="card-flat stack" style="gap:8px;">
-            <strong style="font-size:13px;">Story Content & Stickers</strong>
+
+        <div class="stack" style="gap:10px;">
+          <div class="story-studio-card stack" style="gap:8px;">
+            <strong style="font-size:13px;">Upload Photo or Background</strong>
             <div class="flex gap-8 wrap items-center">
-              <label class="btn btn-surface btn-sm" style="cursor:pointer;">📷 Photo / GIF<input type="file" id="stImgFile" accept="image/*" hidden></label>
-              ${pickedImg ? `<button type="button" class="btn btn-surface btn-sm" id="stClrImg">Remove photo</button>` : ''}
+              <label class="btn btn-surface btn-sm" style="cursor:pointer;">📤 Upload Photo<input type="file" id="stImgFile" accept="image/*" hidden></label>
+              ${pickedImg ? `<button type="button" class="btn btn-surface btn-sm" id="stClrImg">Remove</button>` : ''}
               <div class="flex gap-6">${bgs.map(bg => `<button type="button" class="story-swatch ${!pickedImg && pickedBg===bg ? 'picked' : ''}" data-stbg="${bg}" style="background:${bg};"></button>`).join('')}</div>
             </div>
-            <input class="input" id="stTextInp" value="${esc(cap)}" placeholder="Story text overlay...">
+          </div>
+
+          <div class="story-studio-card stack" style="gap:8px;">
+            <strong style="font-size:13px;">Stickers &amp; Text</strong>
+            <input class="input" id="stTextInp" value="${esc(cap)}" placeholder="Write your story text overlay...">
             <div class="pill-row">${stickers.map(st => `<button type="button" class="chip ${pickedSticker===st?'active':''}" data-ststk="${esc(st)}">${st ? esc(st) : 'No sticker'}</button>`).join('')}</div>
           </div>
-          <div class="card-flat stack" style="gap:8px;">
-            <strong style="font-size:13px;">Who Can See & Reply</strong>
-            <div class="pill-row">${['All L1 Campus', state.major + ' Major Only', 'Close Friends'].map(a => `<button type="button" class="chip ${pickedAud===a?'active':''}" data-staud="${esc(a)}">${esc(a)}</button>`).join('')}</div>
-            <button type="button" class="switch-row" id="stRepBtn"><div><strong>Allow Story Replies</strong><div class="subtle">Let peers reply directly to your DMs.</div></div><span class="switch ${allowReplies?'on':''}" id="stRepSw"></span></button>
+
+          <div class="story-studio-card">
+            <strong style="font-size:13px;display:block;margin-bottom:4px;">Story Settings</strong>
+            <div class="ig-toggle-row">
+              <div><strong style="font-size:12.5px;">Who can see this</strong></div>
+              <div class="flex gap-6">
+                <button type="button" class="chip ${pickedAud==='Everyone (L1)'?'active':''}" style="font-size:10.5px;" id="stAudAll">Everyone</button>
+                <button type="button" class="chip ${pickedAud==='Close Friends'?'active':''}" style="font-size:10.5px;" id="stAudCF">★ Close Friends</button>
+              </div>
+            </div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Allow Story Replies</strong><div class="subtle" style="font-size:11px;">Let students react or DM back</div></div><button type="button" class="ig-switch ${allowReplies?'on':''}" id="stRepBtn"></button></div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Allow Sharing to Messages</strong><div class="subtle" style="font-size:11px;">Let friends forward in DMs</div></div><button type="button" class="ig-switch ${allowShare?'on':''}" id="stShrBtn"></button></div>
+            <div class="ig-toggle-row"><div><strong style="font-size:12.5px;">Save to Story Archive</strong><div class="subtle" style="font-size:11px;">Keep private copy after 24h</div></div><button type="button" class="ig-switch ${saveArchive?'on':''}" id="stArcBtn"></button></div>
           </div>
-          <button type="button" class="btn btn-accent" id="stShareBtn">Share to Stories (24h)</button>
+
+          <button type="button" class="btn btn-accent" id="stShareBtn" style="width:100%;padding:11px;font-size:14px;">Share to Your Story →</button>
         </div>
       </div>`);
+
     document.getElementById('clStCr').addEventListener('click', closeModal);
     document.getElementById('stTextInp').addEventListener('input', e => {
-      const pt = document.getElementById('stPrevText'); if (pt) pt.textContent = e.target.value || 'Your story caption...';
+      cap = e.target.value;
+      const pt = document.getElementById('stPrevText'); if (pt) pt.textContent = cap || 'Your story caption...';
     });
     document.getElementById('stImgFile').addEventListener('change', e => {
       const f = e.target.files[0]; if (!f) return;
@@ -163,17 +253,20 @@ function openCreateStoryModal() {
     const clr = document.getElementById('stClrImg'); if (clr) clr.addEventListener('click', () => { pickedImg = ''; renderStoryModal(); });
     document.querySelectorAll('[data-stbg]').forEach(b => b.addEventListener('click', () => { pickedImg = ''; pickedBg = b.dataset.stbg; renderStoryModal(); }));
     document.querySelectorAll('[data-ststk]').forEach(b => b.addEventListener('click', () => { pickedSticker = b.dataset.ststk; renderStoryModal(); }));
-    document.querySelectorAll('[data-staud]').forEach(b => b.addEventListener('click', () => { pickedAud = b.dataset.staud; renderStoryModal(); }));
+    document.getElementById('stAudAll').addEventListener('click', () => { pickedAud = 'Everyone (L1)'; renderStoryModal(); });
+    document.getElementById('stAudCF').addEventListener('click', () => { pickedAud = 'Close Friends'; renderStoryModal(); });
     document.getElementById('stRepBtn').addEventListener('click', () => { allowReplies = !allowReplies; renderStoryModal(); });
+    document.getElementById('stShrBtn').addEventListener('click', () => { allowShare = !allowShare; renderStoryModal(); });
+    document.getElementById('stArcBtn').addEventListener('click', () => { saveArchive = !saveArchive; renderStoryModal(); });
+
     document.getElementById('stShareBtn').addEventListener('click', async () => {
       const btn = document.getElementById('stShareBtn');
-      const txt = document.getElementById('stTextInp').value.trim();
-      const nm = state.user?.name || state.profile.name;
-      if (!Array.isArray(state.stories)) state.stories = structuredClone(DEFAULT_STORIES);
+      const txt = cap.trim();
+      if (!Array.isArray(state.stories)) state.stories = [];
       const stObj = {
-        id: 's' + Date.now(), name: nm.split(' ')[0], init: nm.slice(0,2).toUpperCase(),
+        id: 's' + Date.now(), authorId: state.user?.id || null, name: nm.split(' ')[0], init: nm.slice(0,2).toUpperCase(),
         major: state.major, time: 'Just now', text: txt || 'New campus story!',
-        sticker: pickedSticker, audience: pickedAud, allowReplies,
+        sticker: pickedSticker, audience: pickedAud, allowReplies, allowShare, saveArchive,
         bg: pickedBg, img: pickedImg, seen: false
       };
       if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading Story...'; }
@@ -184,20 +277,16 @@ function openCreateStoryModal() {
         }
         const { error } = await sb.from('cv_stories').insert({
           id: stObj.id, author_id: state.user.id, name: stObj.name, init: stObj.init,
-          major: stObj.major, text: stObj.text, sticker: stObj.sticker || '',
-          audience: stObj.audience, allow_replies: !!stObj.allowReplies,
-          bg: stObj.bg || '', img: (imgToSave && imgToSave.length < 450000) ? imgToSave : null
+          major: stObj.major, text: stObj.text, sticker: stObj.sticker, bg: stObj.bg, img: imgToSave || null
         });
         if (error) {
-          if (btn) { btn.disabled = false; btn.textContent = 'Share to Stories (24h)'; }
+          if (btn) { btn.disabled = false; btn.textContent = 'Share to Your Story →'; }
           toast('Story upload failed: ' + error.message);
           return;
         }
-        if (typeof cvLoadStories === 'function') await cvLoadStories();
-      } else {
-        state.stories.unshift(stObj);
       }
-      saveState(); closeModal(); renderFeed(); toast('✓ Story live for everyone (24h)!');
+      state.stories.unshift(stObj);
+      saveState(); closeModal(); renderFeed(); toast('✓ Story shared for 24h!');
     });
   };
   renderStoryModal();
@@ -749,7 +838,7 @@ function openAskQaModal() {
   openModal(`<div class="modal-head"><h3>+ Ask Question</h3><button class="icon-btn" id="clAq">×</button></div>
     <form id="aqF" class="stack"><select class="select" id="aqMod">${m.modules.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input class="input" id="aqTitle" required placeholder="Question title..."><textarea class="textarea" id="aqBody" required placeholder="Explain where you’re stuck..."></textarea><button class="btn btn-accent" type="submit">Post Question</button></form>`);
   document.getElementById('clAq').addEventListener('click', closeModal);
-  document.getElementById('aqF').addEventListener('submit', e => { e.preventDefault(); state.qa.unshift({ id: 'q'+Date.now(), major: m.code, modId: document.getElementById('aqMod').value, sem: 1, author: state.user.name, anon: false, votes: 1, voted: true, time: 'Just now', title: document.getElementById('aqTitle').value.trim(), body: document.getElementById('aqBody').value.trim(), answers: [] }); saveState(); closeModal(); renderQa(); toast('Question posted'); });
+  document.getElementById('aqF').addEventListener('submit', e => { e.preventDefault(); const _qObj = { id: 'q'+Date.now(), major: m.code, modId: document.getElementById('aqMod').value, sem: 1, author: state.user.name, anon: false, votes: 1, voted: true, time: 'Just now', title: document.getElementById('aqTitle').value.trim(), body: document.getElementById('aqBody').value.trim(), answers: [] }; state.qa.unshift(_qObj); saveState(); if (typeof cvSaveQaOnline === 'function') cvSaveQaOnline(_qObj); closeModal(); renderQa(); toast('Question posted online!'); });
 }
 
 function openQaDrawer(qid) {
@@ -762,8 +851,8 @@ function openQaDrawer(qid) {
     </div>`).join('') || '<div class="subtle">No answers yet.</div>'}</div>
     <form id="qaAnsF" class="flex gap-8"><input class="input" id="qaAnsInp" required placeholder="Write an answer..."><button class="btn btn-accent btn-sm" type="submit">Reply</button></form>`);
   document.getElementById('clQd').addEventListener('click', closeDrawer);
-  document.querySelectorAll('[data-acc-ans]').forEach(b => b.addEventListener('click', () => { q.answers.forEach(a => a.accepted = (a.id === b.dataset.accAns)); saveState(); renderQa(); openQaDrawer(qid); toast('Marked as accepted answer!'); }));
-  document.getElementById('qaAnsF').addEventListener('submit', e => { e.preventDefault(); requireAuth(() => { q.answers.push({ id: 'a'+Date.now(), author: state.user.name, major: state.user.major, votes: 1, accepted: false, text: document.getElementById('qaAnsInp').value.trim() }); saveState(); renderQa(); openQaDrawer(qid); }); });
+  document.querySelectorAll('[data-acc-ans]').forEach(b => b.addEventListener('click', () => { q.answers.forEach(a => a.accepted = (a.id === b.dataset.accAns)); saveState(); if (typeof cvUpdateQaOnline === 'function') cvUpdateQaOnline(q); renderQa(); openQaDrawer(qid); toast('Marked as accepted answer!'); }));
+  document.getElementById('qaAnsF').addEventListener('submit', e => { e.preventDefault(); requireAuth(() => { q.answers.push({ id: 'a'+Date.now(), author: state.user.name, major: state.user.major, votes: 1, accepted: false, text: document.getElementById('qaAnsInp').value.trim() }); saveState(); if (typeof cvUpdateQaOnline === 'function') cvUpdateQaOnline(q); renderQa(); openQaDrawer(qid); }); });
 }
 
 function openCreateCommModal() {
