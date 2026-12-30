@@ -852,3 +852,109 @@ async function cvLoadLiveAnalytics() {
 
 setTimeout(() => { cvTrackUniqueVisitor(); cvStartOnlinePresence(); cvLoadLiveAnalytics(); }, 1500);
 setInterval(() => { if (!document.hidden && state.view === 'founder') cvLoadLiveAnalytics(); }, 15000);
+
+const CV_FOUNDER_UID = 'b3df7d7e-19ea-4abf-b056-92d02535d985';
+window._cvVerifiedRole = window._cvVerifiedRole || null;
+window._cvSecurityBans = window._cvSecurityBans || [];
+
+function cvShowBanScreen(reason) {
+  if (document.getElementById('cvBanOverlay')) return;
+  const ov = document.createElement('div');
+  ov.id = 'cvBanOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0F0F12;color:#F5F5F7;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;text-align:center;';
+  ov.innerHTML = `<div style="max-width:440px;background:#1A1A20;border:2px solid #E11D48;border-radius:18px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+    <div style="font-size:44px;margin-bottom:8px;">⛔</div>
+    <h2 style="margin:0 0 8px;color:#FB7185;">Access Blocked</h2>
+    <p style="margin:0 0 12px;color:#D4D4D8;font-size:14px;line-height:1.5;">Your device/account has been banned by CampusVault Security.</p>
+    <div style="background:#0F0F12;border:1px solid #3F3F46;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#FCA5A5;margin-bottom:14px;"><strong>Reason:</strong> ${esc(reason || 'Security policy violation')}</div>
+    <p style="margin:0;color:#A1A1AA;font-size:12px;">Only the CampusVault Founder can review and remove this ban.</p>
+  </div>`;
+  document.body.innerHTML = '';
+  document.body.appendChild(ov);
+}
+
+async function cvCheckSecurityBan() {
+  if (!sb) return false;
+  if (state.user?.id === CV_FOUNDER_UID) return false;
+  try {
+    const devId = typeof cvGetDeviceId === 'function' ? cvGetDeviceId() : '';
+    const { data, error } = await sb.rpc('campusvault_is_banned', { p_device_id: devId });
+    if (error) return false;
+    if (data && data.banned) {
+      cvShowBanScreen(data.reason || 'Unauthorized access attempt');
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+async function cvAutoSecurityBan(reason) {
+  if (!sb) return;
+  if (state.user?.id === CV_FOUNDER_UID) return;
+  try {
+    const devId = typeof cvGetDeviceId === 'function' ? cvGetDeviceId() : '';
+    await sb.rpc('campusvault_report_ban', {
+      p_device_id: devId,
+      p_user_name: state.user?.name || 'Guest',
+      p_reason: String(reason || 'Tamper / unauthorized admin attempt').slice(0, 180)
+    });
+  } catch (e) {}
+  try {
+    if (state.user) { state.user = null; saveState(); }
+    await sb.auth.signOut();
+  } catch (e) {}
+  cvShowBanScreen(reason || 'Tamper / unauthorized admin attempt');
+}
+
+async function cvLoadSecurityBans() {
+  if (!sb || state.user?.role !== 'founder') return [];
+  try {
+    const { data, error } = await sb
+      .from('cv_security_bans')
+      .select('id,device_id,user_id,user_name,reason,banned_at')
+      .order('banned_at', { ascending: false })
+      .limit(100);
+    if (error || !Array.isArray(data)) return [];
+    window._cvSecurityBans = data;
+    if (state.view === 'founder' && typeof renderFounderStudio === 'function') renderFounderStudio();
+    return data;
+  } catch (e) { return []; }
+}
+
+async function cvRemoveSecurityBan(banId) {
+  if (!sb || state.user?.role !== 'founder' || !banId) return false;
+  try {
+    const { error } = await sb.from('cv_security_bans').delete().eq('id', banId);
+    if (error) { toast('Unban failed: ' + error.message); return false; }
+    window._cvSecurityBans = (window._cvSecurityBans || []).filter(b => b.id !== banId);
+    if (typeof renderFounderStudio === 'function') renderFounderStudio();
+    toast('✓ Ban removed by Founder');
+    return true;
+  } catch (e) { return false; }
+}
+
+async function cvManualSecurityBan(targetName, deviceId, reason) {
+  if (!sb || state.user?.role !== 'founder') return false;
+  try {
+    const { error } = await sb.from('cv_security_bans').insert({
+      device_id: deviceId || ('manual_' + Date.now()),
+      user_name: targetName || 'Unknown',
+      reason: reason || 'Banned by Founder'
+    });
+    if (error) { toast('Ban failed: ' + error.message); return false; }
+    await cvLoadSecurityBans();
+    toast('⛔ Security ban added');
+    return true;
+  } catch (e) { return false; }
+}
+
+// Tamper monitor: if someone edits DevTools/localStorage to fake founder/admin role
+setInterval(() => {
+  if (!state.user || state.user.id === CV_FOUNDER_UID) return;
+  if (!window._cvVerifiedRole) return;
+  if ((state.user.role === 'founder' || state.user.role === 'admin') && window._cvVerifiedRole !== state.user.role) {
+    cvAutoSecurityBan('Fake role escalation attempt (' + state.user.role + ')');
+  }
+}, 5000);
+
+setTimeout(() => { cvCheckSecurityBan(); if (state.user?.role === 'founder') cvLoadSecurityBans(); }, 1800);

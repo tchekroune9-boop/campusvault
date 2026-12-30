@@ -102,9 +102,24 @@ function renderFounderStudio() {
           </div>
         </div>
         <div class="card stack" style="gap:8px;">
-          <strong style="font-size:15px;">🚫 Banned Users & Reasons (${(state.banDetails||[]).length})</strong>
-          <div class="stack" style="gap:6px;max-height:170px;overflow-y:auto;">
-            ${(state.banDetails||[]).map(b => `<div class="vault-row" style="padding:8px 10px;"><div><strong style="font-size:13px;">${esc(b.user)}</strong><div class="subtle">${esc(b.reason)} · ${esc(b.date)}</div></div><span class="sticker st-coral">Banned</span></div>`).join('') || '<div class="subtle">No banned accounts recorded.</div>'}
+          <div class="flex items-center justify-between wrap gap-6">
+            <strong style="font-size:15px;">🛡️ Security Bans · Founder-Only Unban (${(window._cvSecurityBans||[]).length})</strong>
+            <button type="button" class="btn btn-surface btn-sm" id="btnRefreshBans">↻ Refresh</button>
+          </div>
+          <form class="flex gap-6 wrap" id="fsManualBanForm">
+            <input class="input" id="mbUser" placeholder="Username / name" style="flex:1;min-width:120px;">
+            <input class="input" id="mbDev" placeholder="Device ID (optional)" style="flex:1;min-width:120px;">
+            <input class="input" id="mbReason" placeholder="Reason" style="flex:1;min-width:120px;">
+            <button type="submit" class="btn btn-danger btn-sm">⛔ Ban</button>
+          </form>
+          <div class="stack" style="gap:6px;max-height:190px;overflow-y:auto;">
+            ${(window._cvSecurityBans||[]).map(b => `<div class="vault-row" style="padding:8px 10px;gap:8px;">
+              <div style="min-width:0;flex:1;">
+                <strong style="font-size:13px;">${esc(b.user_name || 'Guest')}</strong>
+                <div class="subtle" style="word-break:break-all;">${esc(b.reason || 'Security violation')} · ${esc(String(b.device_id || '').slice(0,18))}</div>
+              </div>
+              <button type="button" class="btn btn-surface btn-sm" data-sec-unban="${esc(b.id)}">✓ Unban</button>
+            </div>`).join('') || '<div class="subtle">No active security bans.</div>'}
           </div>
         </div>
         <div class="card stack" style="gap:10px;">
@@ -193,6 +208,19 @@ function renderFounderStudio() {
     };
     saveState(); renderAll(); toast('Social & Moderator Gmail updated everywhere!');
   });
+  const _rfAn = document.getElementById('btnRefreshAnalytics'); if (_rfAn) _rfAn.addEventListener('click', () => { if (typeof cvLoadLiveAnalytics === 'function') { _rfAn.textContent = '...'; cvLoadLiveAnalytics().then(() => toast('✓ Analytics updated!')); } });
+  const _rfB = document.getElementById('btnRefreshBans'); if (_rfB) _rfB.addEventListener('click', () => { if (typeof cvLoadSecurityBans === 'function') cvLoadSecurityBans().then(() => toast('✓ Ban list refreshed')); });
+  const _mbf = document.getElementById('fsManualBanForm'); if (_mbf) _mbf.addEventListener('submit', e => {
+    e.preventDefault();
+    const u = document.getElementById('mbUser').value.trim();
+    const d = document.getElementById('mbDev').value.trim();
+    const r = document.getElementById('mbReason').value.trim();
+    if (!u && !d) { toast('Enter a name or device ID'); return; }
+    if (typeof cvManualSecurityBan === 'function') cvManualSecurityBan(u, d, r);
+  });
+  el.querySelectorAll('[data-sec-unban]').forEach(b => b.addEventListener('click', () => {
+    if (typeof cvRemoveSecurityBan === 'function') cvRemoveSecurityBan(b.dataset.secUnban);
+  }));
   const fsNewAd = document.getElementById('fsNewAdBtn');
   if (fsNewAd) fsNewAd.addEventListener('click', openBuyAdModal);
   el.querySelectorAll('[data-ad-ok]').forEach(b => b.addEventListener('click', () => {
