@@ -393,7 +393,17 @@ function renderMessages() {
       e.preventDefault();
       requireAuth(() => {
         const v = document.getElementById('dmInp').value.trim(); if (!v) return;
-        active.msgs.push({ id: 'm' + Date.now(), from: 'me', text: v, time: 'Now', seen: true, replyTo: replyDraft });
+        const dmId = 'm' + Date.now();
+        active.msgs.push({ id: dmId, from: 'me', text: v, time: 'Now', seen: true, replyTo: replyDraft });
+        if (sb && state.user?.id && !active.isGroup) {
+          const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
+          sb.from('cv_messages').insert({
+            id: dmId, thread_key: tk, sender_name: state.user.name,
+            receiver_name: active.name, sender_major: state.major || 'ST', text: v
+          }).then(({ error }) => {
+            if (error) console.warn('DM sync error:', error.message);
+          });
+        }
         const wasReq = !!active.request;
         if (wasReq) { active.request = false; state.dmTab = 'chats'; state.activeDm = active.id; }
         replyDraft = null; saveState(); renderMessages();

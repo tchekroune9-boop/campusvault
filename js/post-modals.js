@@ -159,13 +159,30 @@ function openCreateStoryModal() {
       const txt = document.getElementById('stTextInp').value.trim();
       const nm = state.user?.name || state.profile.name;
       if (!Array.isArray(state.stories)) state.stories = structuredClone(DEFAULT_STORIES);
-      state.stories.unshift({
+      const stObj = {
         id: 's' + Date.now(), name: nm.split(' ')[0], init: nm.slice(0,2).toUpperCase(),
         major: state.major, time: 'Just now', text: txt || 'New campus story!',
         sticker: pickedSticker, audience: pickedAud, allowReplies,
         bg: pickedBg, img: pickedImg, seen: false
-      });
+      };
+      state.stories.unshift(stObj);
       saveState(); closeModal(); renderFeed(); toast('Story shared for 24h!');
+      if (sb && state.user?.id) {
+        (async () => {
+          let imgToSave = pickedImg || '';
+          if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
+            imgToSave = await cvCompressDataUrl(imgToSave, 720, 1280, 0.78);
+          }
+          const { error } = await sb.from('cv_stories').insert({
+            id: stObj.id, author_id: state.user.id, name: stObj.name, init: stObj.init,
+            major: stObj.major, text: stObj.text, sticker: stObj.sticker || '',
+            audience: stObj.audience, allow_replies: !!stObj.allowReplies,
+            bg: stObj.bg || '', img: (imgToSave && imgToSave.length < 450000) ? imgToSave : null
+          });
+          if (error) { console.warn('Story sync error:', error.message); toast('Story saved locally: ' + error.message); }
+          else if (typeof cvLoadStories === 'function') cvLoadStories();
+        })();
+      }
     });
   };
   renderStoryModal();

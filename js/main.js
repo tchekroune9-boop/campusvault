@@ -186,6 +186,117 @@ async function cvLoadPosts() {
   }
 }
 
+
+async function cvLoadPublicProfiles() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb
+      .from('profiles')
+      .select('id,display_name,username,major,role,is_verified,bio,university,avatar_img,banner_img');
+    if (error || !Array.isArray(data)) return;
+    if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) {
+      data.forEach(p => {
+        if (!p.display_name) return;
+        PEER_PROFILES[p.display_name] = {
+          id: p.id,
+          name: p.display_name,
+          handle: p.username || ('@' + p.display_name.toLowerCase().replace(/[^a-z0-9]/g, '')),
+          major: p.major || 'ST',
+          role: p.role || 'student',
+          isVerified: !!p.is_verified,
+          bio: p.bio || 'L1 CampusVault student.',
+          univ: p.university || 'Université de Béjaïa',
+          avatarImg: p.avatar_img || '',
+          bannerImg: p.banner_img || ''
+        };
+      });
+    }
+  } catch (e) { console.warn('cvLoadPublicProfiles error:', e); }
+}
+
+async function cvLoadStories() {
+  if (!sb) return;
+  try {
+    const cutoff = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { data, error } = await sb
+      .from('cv_stories')
+      .select('id,author_id,name,init,major,text,sticker,audience,allow_replies,bg,img,created_at')
+      .gte('created_at', cutoff)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) { console.warn('cv_stories load error:', error.message); return; }
+    if (Array.isArray(data)) {
+      const fmtTime = iso => {
+        try {
+          const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+          if (s < 60) return 'Just now';
+          if (s < 3600) return Math.floor(s / 60) + 'm ago';
+          return Math.floor(s / 3600) + 'h ago';
+        } catch (e) { return 'Recent'; }
+      };
+      state.stories = data.map(r => ({
+        id: r.id,
+        authorId: r.author_id,
+        name: r.name || 'Student',
+        init: r.init || 'ST',
+        major: r.major || 'ST',
+        time: fmtTime(r.created_at),
+        text: r.text || '',
+        sticker: r.sticker || '',
+        audience: r.audience || 'All L1 Campus',
+        allowReplies: r.allow_replies !== false,
+        bg: r.bg || 'linear-gradient(135deg,#2563EB,#1E3A8A)',
+        img: r.img || '',
+        seen: false
+      }));
+      saveState();
+      if (state.view === 'feed' && typeof renderFeed === 'function') renderFeed();
+      if (state.view === 'home' && typeof renderHome === 'function') renderHome();
+    }
+  } catch (e) { console.warn('cvLoadStories error:', e); }
+}
+
+async function cvLoadDms() {
+  if (!sb || !state.user?.name) return;
+  try {
+    const me = state.user.name.trim().toLowerCase();
+    const { data, error } = await sb
+      .from('cv_messages')
+      .select('id,thread_key,sender_name,receiver_name,sender_major,text,created_at')
+      .or(`sender_name.ilike.${state.user.name},receiver_name.ilike.${state.user.name}`)
+      .order('created_at', { ascending: true })
+      .limit(300);
+    if (error) { console.warn('cv_messages load error:', error.message); return; }
+    if (!Array.isArray(data) || !data.length) return;
+    if (!Array.isArray(state.dms)) state.dms = [];
+    const byPeer = new Map();
+    data.forEach(m => {
+      const fromMe = (m.sender_name || '').trim().toLowerCase() === me;
+      const peerName = fromMe ? (m.receiver_name || 'Student') : (m.sender_name || 'Student');
+      if (!byPeer.has(peerName.toLowerCase())) byPeer.set(peerName.toLowerCase(), { name: peerName, major: m.sender_major || 'ST', msgs: [] });
+      const t = new Date(m.created_at);
+      const timeLbl = isNaN(t.getTime()) ? 'Now' : t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      byPeer.get(peerName.toLowerCase()).msgs.push({
+        id: m.id,
+        from: fromMe ? 'me' : 'them',
+        text: m.text || '',
+        time: timeLbl,
+        seen: true
+      });
+    });
+    byPeer.forEach((info, key) => {
+      let existing = state.dms.find(d => (d.name || '').trim().toLowerCase() === key && !d.isGroup);
+      if (!existing) {
+        existing = { id: 'dm_' + key.replace(/[^a-z0-9]/g, '_'), name: info.name, major: info.major, unread: 0, msgs: [] };
+        state.dms.unshift(existing);
+      }
+      existing.msgs = info.msgs;
+    });
+    saveState();
+    if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
+  } catch (e) { console.warn('cvLoadDms error:', e); }
+}
+
 async function cvSignOut() {
   if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
   state.user = null; saveState(); renderAll(); toast('Signed out');
@@ -193,15 +304,16 @@ async function cvSignOut() {
 }
 
 setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
-setInterval(() => { if (state.view === 'feed' || state.view === 'home') cvLoadPosts(); }, 30000);
+setInterval(() => { if (state.view === 'feed' || state.view === 'home') { cvLoadPosts(); cvLoadStories(); } if (state.view === 'messages') cvLoadDms(); }, 25000);
 renderAll();
 (async () => {
   if (sb) {
     try {
-      await cvLoadPosts();
+      await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories()]);
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         await cvSyncProfile(data.session.user);
+        await cvLoadDms();
         renderAll();
       } else {
         state.user = null; saveState();

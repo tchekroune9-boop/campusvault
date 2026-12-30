@@ -106,10 +106,10 @@ function renderProfile() {
     elp.innerHTML = `
       <div class="mb-12"><button class="btn btn-surface btn-sm" id="btnBackMyProfile">← Back to My Profile</button></div>
       <div class="card" style="padding:0;overflow:hidden;background:${pt.cardBg};color:${pt.cardText};border-color:${pt.borderColor};box-shadow:${pt.shadow};">
-        <div class="profile-cover" style="background:${pt.bannerBg};"></div>
+        <div class="profile-cover" style="${peer.bannerImg ? '' : `background:${pt.bannerBg};`}">${peer.bannerImg ? `<img src="${peer.bannerImg}" alt="Banner" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">` : ''}</div>
         <div style="padding:0 20px 20px;">
           <div class="flex items-center justify-between wrap gap-10">
-            <div class="profile-avatar-lg" style="background:${pm.color};border-color:${pt.borderColor};">${esc(peer.name.slice(0,2).toUpperCase())}</div>
+            <div class="profile-avatar-lg" style="overflow:hidden;background:${pm.color};border-color:${pt.borderColor};">${peer.avatarImg ? `<img src="${peer.avatarImg}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;display:block;">` : esc(peer.name.slice(0,2).toUpperCase())}</div>
             <div class="flex gap-8 mt-8 wrap">
               <button class="btn ${isF ? 'btn-dark' : 'btn-accent'} btn-sm" id="btnPeerFollow">${isF ? 'Following ✓' : (peer.isPrivate ? 'Request Follow' : '+ Follow')}</button>
               <button class="btn btn-surface btn-sm" data-dm-name="${esc(peer.name)}" data-dm-maj="${esc(peer.major)}">✉ Message</button>
