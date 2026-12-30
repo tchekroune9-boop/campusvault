@@ -450,7 +450,22 @@ async function cvSignOut() {
 }
 
 setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
-setInterval(() => { cvLoadSiteSettings(); if (state.user) cvLoadNotifications(); if (state.view === 'feed' || state.view === 'home') { cvLoadPosts().then(cvLoadComments); cvLoadStories(); } if (state.view === 'messages') cvLoadDms(); if (state.view === 'study') cvLoadStudyRooms(); }, 25000);
+async function cvSmartRefresh() {
+  if (document.hidden || !sb) return;
+  try {
+    if (state.view === 'feed' || state.view === 'home') {
+      await Promise.all([cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings()]);
+      await cvLoadComments();
+    } else if (state.view === 'messages' && state.user) {
+      await cvLoadDms();
+    } else if (state.view === 'study' && state.user) {
+      await cvLoadStudyRooms();
+    }
+    if (state.user) cvLoadNotifications();
+  } catch (e) {}
+}
+setInterval(cvSmartRefresh, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cvSmartRefresh(); });
 renderAll();
 (async () => {
   if (sb) {
