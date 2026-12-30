@@ -391,29 +391,36 @@ function renderMessages() {
     }));
     const f = document.getElementById('dmForm'); if (f) f.addEventListener('submit', e => {
       e.preventDefault();
-      requireAuth(async () => {
+      requireAuth(() => {
         const inp = document.getElementById('dmInp');
-        const sendBtn = f.querySelector('button[type="submit"]');
         const v = inp.value.trim(); if (!v) return;
         const dmId = 'm' + Date.now();
-        if (sendBtn) sendBtn.disabled = true;
-        if (sb && state.user?.id && !active.isGroup) {
-          const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
-          const { error } = await sb.from('cv_messages').insert({
-            id: dmId, thread_key: tk, sender_name: state.user.name,
-            receiver_name: active.name, sender_major: state.major || 'ST', text: v
-          });
-          if (error) {
-            if (sendBtn) sendBtn.disabled = false;
-            toast('Message failed to send: ' + error.message);
-            return;
-          }
-        }
-        active.msgs.push({ id: dmId, from: 'me', text: v, time: 'Now', seen: true, replyTo: replyDraft });
+        const msgObj = { id: dmId, from: 'me', text: v, time: 'Sending...', seen: false, replyTo: replyDraft };
+        active.msgs.push(msgObj);
         const wasReq = !!active.request;
         if (wasReq) { active.request = false; state.dmTab = 'chats'; state.activeDm = active.id; }
         replyDraft = null; saveState(); renderMessages();
+        setTimeout(() => { const el2 = document.getElementById('dmInp'); if (el2) el2.focus(); }, 10);
         if (wasReq) toast(`${active.name} moved to your DMs!`);
+        if (sb && state.user?.id && !active.isGroup) {
+          const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
+          const peerMeta = (typeof PEER_PROFILES === 'object' && PEER_PROFILES && PEER_PROFILES[active.name]) ? PEER_PROFILES[active.name] : null;
+          sb.from('cv_messages').insert({
+            id: dmId, thread_key: tk, sender_id: state.user.id, receiver_id: (peerMeta && peerMeta.id) ? peerMeta.id : null,
+            sender_name: state.user.name, receiver_name: active.name, sender_major: state.major || 'ST', text: v
+          }).then(({ error }) => {
+            if (error) {
+              msgObj.time = 'Failed';
+              toast('Message failed: ' + error.message);
+            } else {
+              const nowT = new Date();
+              msgObj.time = nowT.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              msgObj.seen = true;
+            }
+            saveState();
+            if (state.view === 'messages') renderMessages();
+          });
+        }
       });
     });
   }

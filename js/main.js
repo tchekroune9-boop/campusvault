@@ -467,6 +467,92 @@ async function cvLoadStudyRooms() {
   } catch (e) {}
 }
 
+
+let _cvDmChannel = null;
+function cvSubscribeRealtimeDms() {
+  if (!sb || !state.user?.name || _cvDmChannel) return;
+  try {
+    const me = state.user.name.trim().toLowerCase();
+    _cvDmChannel = sb.channel('cv_messages_live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_messages' }, payload => {
+        const m = payload?.new;
+        if (!m) return;
+        const sender = (m.sender_name || '').trim();
+        const receiver = (m.receiver_name || '').trim();
+        const fromMe = sender.toLowerCase() === me;
+        const toMe = receiver.toLowerCase() === me;
+        if (!fromMe && !toMe) return;
+        const peerName = fromMe ? receiver : sender;
+        if (!Array.isArray(state.dms)) state.dms = [];
+        let conv = state.dms.find(d => (d.name || '').trim().toLowerCase() === peerName.toLowerCase() && !d.isGroup);
+        if (!conv) {
+          conv = { id: 'dm_' + peerName.toLowerCase().replace(/[^a-z0-9]/g, '_'), name: peerName, major: m.sender_major || 'ST', unread: 0, msgs: [] };
+          state.dms.unshift(conv);
+        }
+        if (conv.msgs.some(x => x.id === m.id)) return;
+        const t = new Date(m.created_at || Date.now());
+        conv.msgs.push({ id: m.id, from: fromMe ? 'me' : 'them', text: m.text || '', time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
+        if (!fromMe) {
+          conv.unread = (Number(conv.unread) || 0) + 1;
+          toast(`💬 ${peerName}: ${(m.text || '').slice(0, 40)}`);
+        }
+        saveState();
+        if (typeof renderNav === 'function') renderNav();
+        if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
+      })
+      .subscribe();
+  } catch (e) { console.warn('Realtime DM subscribe error:', e); }
+}
+
+
+let _cvFeedChannel = null;
+function cvSubscribeRealtimeFeed() {
+  if (!sb || _cvFeedChannel) return;
+  try {
+    _cvFeedChannel = sb.channel('cv_feed_live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_posts' }, () => { cvLoadPosts().then(cvLoadComments); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_stories' }, () => { cvLoadStories(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_comments' }, () => { cvLoadComments(); })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_notifications' }, () => { if (state.user) cvLoadNotifications(); })
+      .subscribe();
+  } catch (e) { console.warn('Realtime feed subscribe error:', e); }
+}
+
+async function cvLoadQa() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('cv_qa').select('*').order('created_at', { ascending: false }).limit(80);
+    if (error || !Array.isArray(data) || !data.length) return;
+    state.qa = data.map(q => ({
+      id: q.id, title: q.title || '', body: q.body || '', author: q.author_name || 'Student',
+      major: q.major || 'ST', votes: Number(q.votes || 0), solved: !!q.solved,
+      answers: Array.isArray(q.answers) ? q.answers : [], time: 'Online'
+    }));
+    saveState();
+    if (state.view === 'qa' && typeof renderQa === 'function') renderQa();
+  } catch (e) {}
+}
+
+async function cvLoadResources() {
+  if (!sb) return;
+  try {
+    const { data, error } = await sb.from('cv_resources').select('*').order('created_at', { ascending: false }).limit(120);
+    if (error || !Array.isArray(data) || !data.length) return;
+    const existingIds = new Set((state.resources || []).map(r => r.id));
+    data.forEach(r => {
+      if (!existingIds.has(r.id)) {
+        state.resources.unshift({
+          id: r.id, modId: r.mod_id || 'st-ana1', major: r.major || 'ST', type: r.type || 'Exam',
+          title: r.title || 'PDF Resource', year: r.year || '2025', hasCorrection: !!r.has_correction,
+          rating: Number(r.rating || 5), author: r.author_name || 'Founder', url: r.file_url || ''
+        });
+      }
+    });
+    saveState();
+    if (state.view === 'vault' && typeof renderVault === 'function') renderVault();
+  } catch (e) {}
+}
+
 async function cvSignOut() {
   if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
   state.user = null; saveState(); renderAll(); toast('Signed out');
@@ -494,12 +580,14 @@ renderAll();
 (async () => {
   if (sb) {
     try {
-      await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings()]);
+      await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings(), cvLoadQa(), cvLoadResources()]);
+      cvSubscribeRealtimeFeed();
       await cvLoadComments();
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         await cvSyncProfile(data.session.user);
         await Promise.all([cvLoadDms(), cvLoadFollows(), cvLoadNotifications(), cvLoadStudyRooms()]);
+        cvSubscribeRealtimeDms();
         renderAll();
       } else {
         state.user = null; saveState();
