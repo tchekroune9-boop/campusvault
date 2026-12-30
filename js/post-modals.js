@@ -165,7 +165,8 @@ function openCreateStoryModal() {
     document.querySelectorAll('[data-ststk]').forEach(b => b.addEventListener('click', () => { pickedSticker = b.dataset.ststk; renderStoryModal(); }));
     document.querySelectorAll('[data-staud]').forEach(b => b.addEventListener('click', () => { pickedAud = b.dataset.staud; renderStoryModal(); }));
     document.getElementById('stRepBtn').addEventListener('click', () => { allowReplies = !allowReplies; renderStoryModal(); });
-    document.getElementById('stShareBtn').addEventListener('click', () => {
+    document.getElementById('stShareBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('stShareBtn');
       const txt = document.getElementById('stTextInp').value.trim();
       const nm = state.user?.name || state.profile.name;
       if (!Array.isArray(state.stories)) state.stories = structuredClone(DEFAULT_STORIES);
@@ -175,24 +176,28 @@ function openCreateStoryModal() {
         sticker: pickedSticker, audience: pickedAud, allowReplies,
         bg: pickedBg, img: pickedImg, seen: false
       };
-      state.stories.unshift(stObj);
-      saveState(); closeModal(); renderFeed(); toast('Story shared for 24h!');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Uploading Story...'; }
       if (sb && state.user?.id) {
-        (async () => {
-          let imgToSave = pickedImg || '';
-          if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
-            imgToSave = await cvCompressDataUrl(imgToSave, 720, 1280, 0.78);
-          }
-          const { error } = await sb.from('cv_stories').insert({
-            id: stObj.id, author_id: state.user.id, name: stObj.name, init: stObj.init,
-            major: stObj.major, text: stObj.text, sticker: stObj.sticker || '',
-            audience: stObj.audience, allow_replies: !!stObj.allowReplies,
-            bg: stObj.bg || '', img: (imgToSave && imgToSave.length < 450000) ? imgToSave : null
-          });
-          if (error) { console.warn('Story sync error:', error.message); toast('Story saved locally: ' + error.message); }
-          else if (typeof cvLoadStories === 'function') cvLoadStories();
-        })();
+        let imgToSave = pickedImg || '';
+        if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
+          imgToSave = await cvCompressDataUrl(imgToSave, 720, 1280, 0.78);
+        }
+        const { error } = await sb.from('cv_stories').insert({
+          id: stObj.id, author_id: state.user.id, name: stObj.name, init: stObj.init,
+          major: stObj.major, text: stObj.text, sticker: stObj.sticker || '',
+          audience: stObj.audience, allow_replies: !!stObj.allowReplies,
+          bg: stObj.bg || '', img: (imgToSave && imgToSave.length < 450000) ? imgToSave : null
+        });
+        if (error) {
+          if (btn) { btn.disabled = false; btn.textContent = 'Share to Stories (24h)'; }
+          toast('Story upload failed: ' + error.message);
+          return;
+        }
+        if (typeof cvLoadStories === 'function') await cvLoadStories();
+      } else {
+        state.stories.unshift(stObj);
       }
+      saveState(); closeModal(); renderFeed(); toast('✓ Story live for everyone (24h)!');
     });
   };
   renderStoryModal();
@@ -596,7 +601,9 @@ function openCommentsDrawer(pid, replyToId = null) {
         if (!Array.isArray(replyTarget.replies)) replyTarget.replies = [];
         replyTarget.replies.push({ author: state.user.name, major: state.user.major, text: txt });
       } else {
-        p.comments.push({ id: 'cm'+Date.now(), author: state.user.name, major: state.user.major, text: txt, reactions: {}, replies: [] });
+        const newCm = { id: 'cm'+Date.now(), author: state.user.name, major: state.user.major, text: txt, reactions: {}, replies: [] };
+        p.comments.push(newCm);
+        if (typeof cvAddCommentOnline === 'function') cvAddCommentOnline(pid, txt).then(() => { if (typeof cvLoadComments === 'function') cvLoadComments(); });
       }
       saveState(); renderFeed(); openCommentsDrawer(pid, null);
     });

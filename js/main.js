@@ -362,6 +362,18 @@ async function cvToggleFollowOnline(targetName, isNowFollowing) {
   } catch (e) { console.warn('cvToggleFollowOnline:', e); }
 }
 
+
+async function cvGetLiveFollowCounts(displayName) {
+  if (!sb || !displayName) return null;
+  try {
+    const [{ count: followers }, { count: following }] = await Promise.all([
+      sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('target_name', displayName),
+      sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('follower_name', displayName)
+    ]);
+    return { followers: Number(followers || 0), following: Number(following || 0) };
+  } catch (e) { return null; }
+}
+
 async function cvLoadFollows() {
   if (!sb || !state.user?.name) return;
   try {
@@ -369,6 +381,8 @@ async function cvLoadFollows() {
     if (Array.isArray(myFol)) state.following = myFol.map(r => r.target_name);
     const { count } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('target_name', state.user.name);
     if (typeof count === 'number') state.profile.followersCount = count;
+    const { count: fwing } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('follower_name', state.user.name);
+    if (typeof fwing === 'number') state.profile.followingCount = fwing;
     saveState();
   } catch (e) {}
 }

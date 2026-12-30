@@ -391,19 +391,25 @@ function renderMessages() {
     }));
     const f = document.getElementById('dmForm'); if (f) f.addEventListener('submit', e => {
       e.preventDefault();
-      requireAuth(() => {
-        const v = document.getElementById('dmInp').value.trim(); if (!v) return;
+      requireAuth(async () => {
+        const inp = document.getElementById('dmInp');
+        const sendBtn = f.querySelector('button[type="submit"]');
+        const v = inp.value.trim(); if (!v) return;
         const dmId = 'm' + Date.now();
-        active.msgs.push({ id: dmId, from: 'me', text: v, time: 'Now', seen: true, replyTo: replyDraft });
+        if (sendBtn) sendBtn.disabled = true;
         if (sb && state.user?.id && !active.isGroup) {
           const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
-          sb.from('cv_messages').insert({
+          const { error } = await sb.from('cv_messages').insert({
             id: dmId, thread_key: tk, sender_name: state.user.name,
             receiver_name: active.name, sender_major: state.major || 'ST', text: v
-          }).then(({ error }) => {
-            if (error) console.warn('DM sync error:', error.message);
           });
+          if (error) {
+            if (sendBtn) sendBtn.disabled = false;
+            toast('Message failed to send: ' + error.message);
+            return;
+          }
         }
+        active.msgs.push({ id: dmId, from: 'me', text: v, time: 'Now', seen: true, replyTo: replyDraft });
         const wasReq = !!active.request;
         if (wasReq) { active.request = false; state.dmTab = 'chats'; state.activeDm = active.id; }
         replyDraft = null; saveState(); renderMessages();

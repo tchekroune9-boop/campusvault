@@ -126,7 +126,7 @@ function renderProfile() {
           <div style="font-size:13.5px;color:${pt.mutedText};margin-top:6px;">${esc(peer.univ)} · <strong style="color:${pt.cardText};">${esc(peer.major)} · L1</strong></div>
           <p style="margin:6px 0 12px;font-size:14px;color:${pt.cardText};">${esc(peer.bio)}</p>
           <div class="flex items-center gap-12 wrap">
-            ${pLocked ? `<span style="font-size:13px;color:${pt.mutedText};">🔒 Followers & Following hidden</span>` : `<span style="font-size:13px;color:${pt.cardText};"><strong>${peer.followers + (isF ? 1 : 0)}</strong> Followers</span><span style="font-size:13px;color:${pt.cardText};"><strong>${peer.following}</strong> Following</span>`}
+            ${pLocked ? `<span style="font-size:13px;color:${pt.mutedText};">🔒 Followers & Following hidden</span>` : `<span style="font-size:13px;color:${pt.cardText};"><strong id="peerFolCnt">${peer.followers + (isF ? 1 : 0)}</strong> Followers</span><span style="font-size:13px;color:${pt.cardText};"><strong id="peerFwingCnt">${peer.following}</strong> Following</span>`}
             <span class="sticker st-amber">🔥 ${esc(peer.streak)}</span>
             <span class="sticker" style="background:${pt.badgeBg};color:${pt.badgeText};">★ ${esc(peer.badge)}</span>
           </div>
@@ -144,6 +144,7 @@ function renderProfile() {
       `}
     `;
     document.getElementById('btnBackMyProfile').addEventListener('click', () => { state.viewingPeer = null; renderProfile(); });
+    if (typeof cvGetLiveFollowCounts === 'function') cvGetLiveFollowCounts(peer.name).then(c => { if (!c) return; const a = document.getElementById('peerFolCnt'); const b = document.getElementById('peerFwingCnt'); if (a) a.textContent = c.followers; if (b) b.textContent = c.following; });
     document.getElementById('btnPeerFollow').addEventListener('click', () => requireAuth(async () => {
       const i = state.following.indexOf(peer.name);
       const username = String(peer.handle || '').replace(/^@/, '').trim();
@@ -156,7 +157,7 @@ function renderProfile() {
         toast('This profile has no valid username to follow.'); return;
       }
       if (i >= 0) { state.following.splice(i, 1); toast(`Unfollowed ${peer.name}`); }
-      else { state.following.push(peer.name); if (typeof cvToggleFollowOnline === 'function') cvToggleFollowOnline(peer.name, true); toast(`Following ${peer.name}!`); }
+      else { state.following.push(peer.name); if (typeof cvToggleFollowOnline === 'function') await cvToggleFollowOnline(peer.name, true); toast(`Following ${peer.name}!`); }
       saveState(); renderProfile();
     }));
     const pb = document.getElementById('btnPeerBlock');
