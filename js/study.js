@@ -328,7 +328,7 @@ function renderStudy() {
     e.preventDefault();
     const v = document.getElementById('srInviteInp').value.trim();
     if (!v) return;
-    if (!state.studyRoom.members.includes(v)) state.studyRoom.members.push(v);
+    if (!state.studyRoom.members.includes(v)) { state.studyRoom.members.push(v); if (typeof cvSaveStudyRoomOnline === 'function') cvSaveStudyRoomOnline(state.studyRoom); }
     saveState(); renderStudy(); toast('Invited ' + v + ' to your Study Room!');
   });
   el.querySelectorAll('[data-sr-kick]').forEach(b => b.addEventListener('click', () => {

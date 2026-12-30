@@ -207,7 +207,7 @@ function renderFounderStudio() {
   });
   document.getElementById('fsAnnF').addEventListener('submit', e => {
     e.preventDefault();
-    state.globalAnnouncement = document.getElementById('fsAnnInp').value.trim();
+    state.globalAnnouncement = document.getElementById('fsAnnInp').value.trim(); if (typeof cvSaveAnnouncementOnline === 'function') cvSaveAnnouncementOnline(state.globalAnnouncement);
     state.auditLog.unshift({ time: 'Just now', actor: 'Founder', action: 'Studio banner: ' + (state.globalAnnouncement || '(cleared)') });
     saveState(); renderAll(); toast('Banner updated!');
   });

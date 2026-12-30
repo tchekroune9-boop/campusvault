@@ -156,7 +156,7 @@ function renderProfile() {
         toast('This profile has no valid username to follow.'); return;
       }
       if (i >= 0) { state.following.splice(i, 1); toast(`Unfollowed ${peer.name}`); }
-      else { state.following.push(peer.name); toast(`Following ${peer.name}!`); }
+      else { state.following.push(peer.name); if (typeof cvToggleFollowOnline === 'function') cvToggleFollowOnline(peer.name, true); toast(`Following ${peer.name}!`); }
       saveState(); renderProfile();
     }));
     const pb = document.getElementById('btnPeerBlock');

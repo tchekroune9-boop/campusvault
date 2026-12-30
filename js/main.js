@@ -297,6 +297,152 @@ async function cvLoadDms() {
   } catch (e) { console.warn('cvLoadDms error:', e); }
 }
 
+
+async function cvSyncPostReactions(p) {
+  if (!sb || !p?.id) return;
+  try {
+    const { error } = await sb.from('cv_posts').update({
+      reactions: p.reactions || { '❤️': 0, '🔥': 0, '💡': 0 },
+      reposts: Number(p.reposts || 0)
+    }).eq('id', p.id);
+    if (error) console.warn('cvSyncPostReactions:', error.message);
+  } catch (e) {}
+}
+
+async function cvDeletePostOnline(pid) {
+  if (!sb || !pid) return;
+  try {
+    const { error } = await sb.from('cv_posts').delete().eq('id', pid);
+    if (error) console.warn('cvDeletePostOnline:', error.message);
+  } catch (e) {}
+}
+
+async function cvAddCommentOnline(postId, text) {
+  if (!sb || !state.user?.id || !postId || !text) return;
+  try {
+    const cid = 'cm' + Date.now();
+    await sb.from('cv_comments').insert({
+      id: cid, post_id: postId, author_id: state.user.id,
+      author_name: state.user.name, author_role: state.user.role || 'student', text
+    });
+  } catch (e) {}
+}
+
+async function cvLoadComments() {
+  if (!sb || !Array.isArray(state.posts) || !state.posts.length) return;
+  try {
+    const { data, error } = await sb.from('cv_comments')
+      .select('id,post_id,author_name,author_role,text,created_at')
+      .order('created_at', { ascending: true }).limit(500);
+    if (error || !Array.isArray(data)) return;
+    const byPost = new Map();
+    data.forEach(c => {
+      if (!byPost.has(c.post_id)) byPost.set(c.post_id, []);
+      byPost.get(c.post_id).push({ id: c.id, author: c.author_name || 'Student', role: c.author_role || 'student', text: c.text || '', time: 'Online' });
+    });
+    state.posts.forEach(p => { if (byPost.has(p.id)) p.comments = byPost.get(p.id); });
+    saveState();
+    if (state.view === 'feed' && typeof renderFeed === 'function') renderFeed();
+  } catch (e) {}
+}
+
+async function cvToggleFollowOnline(targetName, isNowFollowing) {
+  if (!sb || !state.user?.id || !targetName) return;
+  try {
+    const me = state.user.name;
+    if (isNowFollowing) {
+      await sb.from('cv_follows').upsert({ follower_name: me, target_name: targetName, follower_id: state.user.id }, { onConflict: 'follower_name,target_name' });
+      await sb.from('cv_notifications').insert({
+        id: 'nf' + Date.now(), target_name: targetName, type: 'follow',
+        text: `🎉 ${me} started following you!`
+      });
+    } else {
+      await sb.from('cv_follows').delete().eq('follower_name', me).eq('target_name', targetName);
+    }
+  } catch (e) { console.warn('cvToggleFollowOnline:', e); }
+}
+
+async function cvLoadFollows() {
+  if (!sb || !state.user?.name) return;
+  try {
+    const { data: myFol } = await sb.from('cv_follows').select('target_name').eq('follower_name', state.user.name);
+    if (Array.isArray(myFol)) state.following = myFol.map(r => r.target_name);
+    const { count } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('target_name', state.user.name);
+    if (typeof count === 'number') state.profile.followersCount = count;
+    saveState();
+  } catch (e) {}
+}
+
+async function cvLoadNotifications() {
+  if (!sb || !state.user?.name) return;
+  try {
+    const { data, error } = await sb.from('cv_notifications')
+      .select('id,type,text,created_at')
+      .eq('target_name', state.user.name)
+      .order('created_at', { ascending: false }).limit(40);
+    if (error || !Array.isArray(data) || !data.length) return;
+    if (!Array.isArray(state.notifs)) state.notifs = [];
+    const seen = new Set(state.notifs.map(n => n.id));
+    let added = 0;
+    data.forEach(r => {
+      if (!seen.has(r.id)) {
+        state.notifs.unshift({ id: r.id, type: r.type || 'info', text: r.text, time: 'Live', read: false });
+        added++;
+      }
+    });
+    if (added > 0) {
+      saveState();
+      if (typeof renderNav === 'function') renderNav();
+    }
+  } catch (e) {}
+}
+
+async function cvSaveAnnouncementOnline(text) {
+  if (!sb || !state.user?.id) return;
+  try {
+    await sb.from('cv_site_settings').upsert({ key: 'global_announcement', value: text || '', updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  } catch (e) { console.warn('cvSaveAnnouncementOnline:', e); }
+}
+
+async function cvLoadSiteSettings() {
+  if (!sb) return;
+  try {
+    const { data } = await sb.from('cv_site_settings').select('key,value').eq('key', 'global_announcement').maybeSingle();
+    if (data && typeof data.value === 'string' && data.value !== state.globalAnnouncement) {
+      state.globalAnnouncement = data.value;
+      saveState();
+      if (state.view === 'home' && typeof renderHome === 'function') renderHome();
+    }
+  } catch (e) {}
+}
+
+async function cvSaveStudyRoomOnline(room) {
+  if (!sb || !room?.id) return;
+  try {
+    await sb.from('cv_study_rooms').upsert({
+      id: room.id,
+      host: room.host || (state.user?.name || 'Student'),
+      members: Array.isArray(room.members) ? room.members : [],
+      video_url: room.videoUrl || '',
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'id' });
+  } catch (e) { console.warn('cvSaveStudyRoomOnline:', e); }
+}
+
+async function cvLoadStudyRooms() {
+  if (!sb || !state.studyRoom?.id) return;
+  try {
+    const { data } = await sb.from('cv_study_rooms').select('id,host,members,video_url').eq('id', state.studyRoom.id).maybeSingle();
+    if (data) {
+      if (Array.isArray(data.members)) state.studyRoom.members = data.members;
+      if (data.host) state.studyRoom.host = data.host;
+      if (data.video_url) state.studyRoom.videoUrl = data.video_url;
+      saveState();
+      if (state.view === 'study' && typeof renderStudy === 'function') renderStudy();
+    }
+  } catch (e) {}
+}
+
 async function cvSignOut() {
   if (sb) { try { await sb.auth.signOut(); } catch (e) {} }
   state.user = null; saveState(); renderAll(); toast('Signed out');
@@ -304,16 +450,17 @@ async function cvSignOut() {
 }
 
 setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
-setInterval(() => { if (state.view === 'feed' || state.view === 'home') { cvLoadPosts(); cvLoadStories(); } if (state.view === 'messages') cvLoadDms(); }, 25000);
+setInterval(() => { cvLoadSiteSettings(); if (state.user) cvLoadNotifications(); if (state.view === 'feed' || state.view === 'home') { cvLoadPosts().then(cvLoadComments); cvLoadStories(); } if (state.view === 'messages') cvLoadDms(); if (state.view === 'study') cvLoadStudyRooms(); }, 25000);
 renderAll();
 (async () => {
   if (sb) {
     try {
-      await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories()]);
+      await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings()]);
+      await cvLoadComments();
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         await cvSyncProfile(data.session.user);
-        await cvLoadDms();
+        await Promise.all([cvLoadDms(), cvLoadFollows(), cvLoadNotifications(), cvLoadStudyRooms()]);
         renderAll();
       } else {
         state.user = null; saveState();

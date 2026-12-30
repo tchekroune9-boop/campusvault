@@ -47,6 +47,7 @@ function renderSearchPage() {
   (state.posts || []).forEach(p => { if (!p.anon) addP(p.author, p.handle, p.major, p.authorRole || 'Student'); });
   (state.qa || []).forEach(x => addP(x.author, '', x.major, 'Q&A Member'));
   (state.dms || []).forEach(d => addP(d.name, d.handle, d.major, 'Chat Contact'));
+  if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) { Object.values(PEER_PROFILES).forEach(pp => addP(pp.name, pp.handle, pp.major, pp.role === 'founder' ? 'Founder' : pp.role === 'admin' ? 'Admin' : 'Student')); }
   const PEOPLE = Array.from(pMap.values());
 
   const SECTIONS = [

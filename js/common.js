@@ -158,9 +158,9 @@ function bindCommon(root) {
     const em = b.dataset.em;
     if (p.myReaction === em) { p.reactions[em] = Math.max(0, (p.reactions[em]||0)-1); p.myReaction = null; }
     else { if (p.myReaction) p.reactions[p.myReaction] = Math.max(0, (p.reactions[p.myReaction]||0)-1); p.reactions[em] = (p.reactions[em]||0)+1; p.myReaction = em; }
-    saveState(); renderFeed(); renderHome();
+    saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p); renderFeed(); renderHome();
   })));
-  root.querySelectorAll('[data-repost]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const p = state.posts.find(x => x.id === b.dataset.repost); if (p) { p.reposted = !p.reposted; p.reposts += p.reposted ? 1 : -1; saveState(); renderFeed(); toast('Reposted'); } })));
+  root.querySelectorAll('[data-repost]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const p = state.posts.find(x => x.id === b.dataset.repost); if (p) { p.reposted = !p.reposted; p.reposts += p.reposted ? 1 : -1; saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p); renderFeed(); toast('Reposted'); } })));
   root.querySelectorAll('[data-save-post]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.savePost; const i = state.savedPosts.indexOf(id); if (i>=0) state.savedPosts.splice(i,1); else state.savedPosts.push(id); saveState(); renderFeed(); toast(i>=0?'Removed':'Saved post'); }));
   root.querySelectorAll('[data-mod-post]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
@@ -252,7 +252,7 @@ function bindCommon(root) {
         <div class="flex gap-8"><button class="btn btn-surface" id="canDp2" style="flex:1;">Keep Post</button><button class="btn btn-danger" id="okDp2" style="flex:1;">Yes, Delete Forever</button></div>`);
       document.getElementById('clDp2').addEventListener('click', closeModal);
       document.getElementById('canDp2').addEventListener('click', closeModal);
-      document.getElementById('okDp2').addEventListener('click', () => { state.posts = state.posts.filter(p => p.id !== pid); saveState(); closeModal(); renderAll(); toast('Post permanently deleted'); });
+      document.getElementById('okDp2').addEventListener('click', () => { state.posts = state.posts.filter(p => p.id !== pid); saveState(); if (typeof cvDeletePostOnline === 'function') cvDeletePostOnline(pid); closeModal(); renderAll(); toast('Post permanently deleted'); });
     };
     openModal(`<div class="modal-head"><h3>Delete Post? (1/2)</h3><button class="icon-btn" id="clDp1">×</button></div>
       <p class="muted" style="margin:0 0 14px;">Are you sure you want to delete this post from Campus Feed?</p>
@@ -262,7 +262,7 @@ function bindCommon(root) {
     document.getElementById('okDp1').addEventListener('click', askStep2);
   }));
   root.querySelectorAll('[data-vo]').forEach(b => b.addEventListener('click', () => { const p = state.posts.find(x => x.id === b.dataset.vp); if (!p||!p.poll) return; if (p.pickedPoll) { const old = p.poll.find(o=>o.id===p.pickedPoll); if (old) old.votes--; } p.pickedPoll = b.dataset.vo; const nw = p.poll.find(o=>o.id===p.pickedPoll); if (nw) nw.votes++; saveState(); renderFeed(); toast('Vote counted'); }));
-  root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const nm = b.dataset.follow; const i = state.following.indexOf(nm); if (i>=0) state.following.splice(i,1); else state.following.push(nm); saveState(); renderFeed(); })));
+  root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const nm = b.dataset.follow; const i = state.following.indexOf(nm); const nowF = i < 0; if (i>=0) state.following.splice(i,1); else state.following.push(nm); saveState(); if (typeof cvToggleFollowOnline === 'function') cvToggleFollowOnline(nm, nowF); renderFeed(); })));
   root.querySelectorAll('[data-open-cm]').forEach(b => b.addEventListener('click', () => openCommentsDrawer(b.dataset.openCm)));
   root.querySelectorAll('[data-view-profile]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
