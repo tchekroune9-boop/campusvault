@@ -81,14 +81,16 @@ const FOLLOWER_BADGES = [
   { id:'icon', icon:'🌟', name:'CampusVault Icon', goal:1000, desc:'Reach 1,000 followers' }
 ];
 function getCampusBadges(followers) {
+  const isOwner = state.user?.role === 'founder';
   const refs = Number(state.referrals || 0), streak = Number(state.streak || 0), minutes = Number(state.minutesSpent || 0);
-  return [
-    ...FOLLOWER_BADGES.map(b => ({...b, done: followers >= b.goal, progress: Math.min(100, Math.round(followers / b.goal * 100)), current: `${Math.min(followers,b.goal)} / ${b.goal}`})),
-    {id:'ambassador',icon:'📣',name:'Campus Ambassador',desc:'Invite 5 new students',done:refs>=5,progress:Math.min(100,refs/5*100),current:`${Math.min(refs,5)} / 5`},
-    {id:'founder-sharer',icon:'⚡',name:'Founding Sharer',desc:'Invite 10 new students',done:refs>=10,progress:Math.min(100,refs/10*100),current:`${Math.min(refs,10)} / 10`},
-    {id:'streak-7',icon:'🔥',name:'7-Day Streak',desc:'Study on 7 different days',done:streak>=7,progress:Math.min(100,streak/7*100),current:`${Math.min(streak,7)} / 7 days`},
-    {id:'active-60',icon:'⏱️',name:'Campus Regular',desc:'Spend 60 minutes on CampusVault',done:minutes>=60,progress:Math.min(100,minutes/60*100),current:`${Math.min(minutes,60)} / 60 min`}
+  const raw = [
+    ...FOLLOWER_BADGES.map(b => ({...b, done: isOwner || followers >= b.goal, progress: isOwner ? 100 : Math.min(100, Math.round(followers / b.goal * 100)), current: isOwner ? 'Owner 👑' : `${Math.min(followers,b.goal)} / ${b.goal}`})),
+    {id:'ambassador',icon:'📣',name:'Campus Ambassador',desc:'Invite 5 new students',done:isOwner||refs>=5,progress:isOwner?100:Math.min(100,refs/5*100),current:isOwner?'Owner 👑':`${Math.min(refs,5)} / 5`},
+    {id:'founder-sharer',icon:'⚡',name:'Founding Sharer',desc:'Invite 10 new students',done:isOwner||refs>=10,progress:isOwner?100:Math.min(100,refs/10*100),current:isOwner?'Owner 👑':`${Math.min(refs,10)} / 10`},
+    {id:'streak-7',icon:'🔥',name:'7-Day Streak',desc:'Study on 7 different days',done:isOwner||streak>=7,progress:isOwner?100:Math.min(100,streak/7*100),current:isOwner?'Owner 👑':`${Math.min(streak,7)} / 7 days`},
+    {id:'active-60',icon:'⏱️',name:'Campus Regular',desc:'Spend 60 minutes on CampusVault',done:isOwner||minutes>=60,progress:isOwner?100:Math.min(100,minutes/60*100),current:isOwner?'Owner 👑':`${Math.min(minutes,60)} / 60 min`}
   ];
+  return raw;
 }
 
 // 12. COMPLETE STUDENT PROFILE
@@ -146,19 +148,30 @@ function renderProfile() {
     document.getElementById('btnBackMyProfile').addEventListener('click', () => { state.viewingPeer = null; renderProfile(); });
     if (typeof cvGetLiveFollowCounts === 'function') cvGetLiveFollowCounts(peer.name).then(c => { if (!c) return; const a = document.getElementById('peerFolCnt'); const b = document.getElementById('peerFwingCnt'); if (a) a.textContent = c.followers; if (b) b.textContent = c.following; });
     document.getElementById('btnPeerFollow').addEventListener('click', () => requireAuth(async () => {
-      const i = state.following.indexOf(peer.name);
-      const username = String(peer.handle || '').replace(/^@/, '').trim();
-      if (sb && state.user?.id && username) {
-        const { error } = i >= 0
-          ? await sb.rpc('campusvault_unfollow_user', { p_username: username })
-          : await sb.rpc('campusvault_follow_user', { p_username: username });
-        if (error) { toast('Follow could not be saved: ' + error.message); return; }
-      } else if (sb && state.user?.id) {
-        toast('This profile has no valid username to follow.'); return;
+      const btn = document.getElementById('btnPeerFollow');
+      const targetName = String(peer.name || '').trim();
+      if (!targetName) { toast('Cannot follow this profile.'); return; }
+      if (state.user?.name && targetName.toLowerCase() === state.user.name.trim().toLowerCase()) { toast('You cannot follow yourself.'); return; }
+      const i = state.following.findIndex(x => String(x || '').trim().toLowerCase() === targetName.toLowerCase());
+      const nowFollowing = i < 0;
+      if (btn) { btn.disabled = true; btn.textContent = nowFollowing ? 'Following...' : 'Removing...'; }
+      if (nowFollowing) state.following.push(targetName);
+      else state.following.splice(i, 1);
+      saveState();
+      if (typeof cvToggleFollowOnline === 'function') {
+        const res = await cvToggleFollowOnline(targetName, nowFollowing);
+        if (res && res.ok === false) {
+          // revert if server refused
+          if (nowFollowing) state.following = state.following.filter(x => String(x || '').trim().toLowerCase() !== targetName.toLowerCase());
+          else state.following.push(targetName);
+          saveState();
+          renderProfile();
+          toast('Follow failed: ' + (res.error || 'Try again'));
+          return;
+        }
       }
-      if (i >= 0) { state.following.splice(i, 1); toast(`Unfollowed ${peer.name}`); }
-      else { state.following.push(peer.name); if (typeof cvToggleFollowOnline === 'function') await cvToggleFollowOnline(peer.name, true); toast(`Following ${peer.name}!`); }
-      saveState(); renderProfile();
+      toast(nowFollowing ? `Following ${peer.name}!` : `Unfollowed ${peer.name}`);
+      renderProfile();
     }));
     const pb = document.getElementById('btnPeerBlock');
     if (pb) pb.addEventListener('click', () => {
@@ -311,13 +324,13 @@ function renderProfile() {
         ${state.profileTab === 'themes' ? `
           <div class="card-flat mb-8" style="background:var(--amber-soft);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
             <div><strong style="font-size:13.5px;">🎨 Unlockable Profile Themes</strong><div class="subtle">Unlock themes through real followers, verified invites, and CampusVault activity.</div></div>
-            <span class="sticker st-dark">${p.unlockedThemes.length} / ${PROFILE_THEMES.length} Unlocked</span>
+            <span class="sticker st-dark">${state.user?.role === 'founder' ? `${PROFILE_THEMES.length} / ${PROFILE_THEMES.length} Unlocked 👑` : `${p.unlockedThemes.length} / ${PROFILE_THEMES.length} Unlocked`}</span>
           </div>
           ${_previewThemeId ? `<div class="card-flat mb-8" style="background:var(--accent-soft);display:flex;align-items:center;justify-content:space-between;gap:8px;"><strong>👁 Previewing theme site-wide</strong><button type="button" class="btn btn-dark btn-sm" id="btnExitThemePrev">Exit Preview</button></div>` : ''}
           <div class="theme-grid">
             ${PROFILE_THEMES.map(t => {
               const st = getThemeProgress(t.id);
-              const isUnl = st.done || p.unlockedThemes.includes(t.id);
+              const isUnl = state.user?.role === 'founder' || st.done || p.unlockedThemes.includes(t.id);
               const isEq = (p.theme || 'classic') === t.id;
               const isPrev = _previewThemeId === t.id;
               return `<div class="theme-card ${isEq ? 'equipped' : ''}">
@@ -471,7 +484,7 @@ function renderProfile() {
   el.querySelectorAll('[data-equip-theme]').forEach(b => b.addEventListener('click', () => {
     const tid = b.dataset.equipTheme;
     const st = getThemeProgress(tid);
-    if (!st.done && !p.unlockedThemes.includes(tid)) { toast('Complete the task to unlock this theme!'); return; }
+    if (state.user?.role !== 'founder' && !st.done && !p.unlockedThemes.includes(tid)) { toast('Complete the task to unlock this theme!'); return; }
     _previewThemeId = null;
     p.theme = tid;
     p.bannerImg = '';

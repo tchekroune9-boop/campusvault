@@ -204,14 +204,18 @@ function openCreateStoryModal() {
 }
 
 function openStoryViewer(sid) {
-  if (!Array.isArray(state.stories)) state.stories = structuredClone(DEFAULT_STORIES);
-  const idx = Math.max(0, state.stories.findIndex(x => x.id === sid));
-  const s = state.stories[idx]; if (!s) return;
+  if (!Array.isArray(state.stories)) state.stories = [];
+  const target = state.stories.find(x => x.id === sid);
+  if (!target) return;
+  const ownerKey = String(target.name || '').trim().toLowerCase();
+  const groupStories = state.stories.filter(x => String(x.name || '').trim().toLowerCase() === ownerKey);
+  const idx = Math.max(0, groupStories.findIndex(x => x.id === sid));
+  const s = groupStories[idx]; if (!s) return;
   s.seen = true; saveState(); renderFeed();
   openModal(`
     <div class="story-preview-frame" style="aspect-ratio:auto;min-height:390px;background:${s.img ? `url('${s.img}') center/cover` : (s.bg || `linear-gradient(135deg,${mj(s.major).color},#1A1816)`)};">
       <div>
-        <div class="story-prog-row">${state.stories.map((st, i) => `<div class="story-prog-bar ${i <= idx ? 'done' : ''}"><span></span></div>`).join('')}</div>
+        <div class="story-prog-row">${groupStories.map((st, i) => `<div class="story-prog-bar ${i <= idx ? 'done' : ''}"><span></span></div>`).join('')}</div>
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-8">
             <span class="avatar" style="width:30px;height:30px;font-size:11px;background:${mj(s.major).color};border-color:#fff;">${esc(s.init)}</span>
@@ -232,14 +236,14 @@ function openStoryViewer(sid) {
             <button type="button" class="btn btn-surface btn-sm" data-streact="🔥">🔥</button>
             <button type="button" class="btn btn-surface btn-sm" data-streact="💡">💡</button>
           </div>
-          <button type="button" class="btn btn-surface btn-sm" id="stNext" ${idx >= state.stories.length - 1 ? 'disabled' : ''}>Next ›</button>
+          <button type="button" class="btn btn-surface btn-sm" id="stNext" ${idx >= groupStories.length - 1 ? 'disabled' : ''}>Next ›</button>
         </div>
         ${s.allowReplies !== false ? `<form id="stReplyF" class="flex gap-6"><input class="input" id="stReplyInp" placeholder="Reply to ${esc(s.name)}'s story..." style="background:rgba(255,255,255,0.95);color:#1A1816;"><button class="btn btn-accent btn-sm" type="submit">Send</button></form>` : `<div style="text-align:center;font-size:11.5px;opacity:.85;">Replies turned off for this story</div>`}
       </div>
     </div>`);
   document.getElementById('clStV').addEventListener('click', closeModal);
-  const pv = document.getElementById('stPrev'); if (pv) pv.addEventListener('click', () => { if (idx > 0) openStoryViewer(state.stories[idx - 1].id); });
-  const nx = document.getElementById('stNext'); if (nx) nx.addEventListener('click', () => { if (idx < state.stories.length - 1) openStoryViewer(state.stories[idx + 1].id); });
+  const pv = document.getElementById('stPrev'); if (pv) pv.addEventListener('click', () => { if (idx > 0) openStoryViewer(groupStories[idx - 1].id); });
+  const nx = document.getElementById('stNext'); if (nx) nx.addEventListener('click', () => { if (idx < state.stories.length - 1) openStoryViewer(groupStories[idx + 1].id); });
   document.querySelectorAll('[data-streact]').forEach(b => b.addEventListener('click', () => toast(`Reacted ${b.dataset.streact} to ${s.name}'s story!`)));
   const rf = document.getElementById('stReplyF');
   if (rf) rf.addEventListener('submit', e => {
@@ -323,33 +327,163 @@ function openDmPhotoViewer(msg, active) {
 }
 
 function openVoiceNoteModal(active) {
-  let sec = 0, iv = null;
-  openModal(`<div class="modal-head"><h3>🎤 Voice Note (15–60s)</h3><button class="icon-btn" id="clVc">×</button></div>
-    <div class="card-flat" style="text-align:center;padding:24px;background:var(--amber-soft);">
+  if (!active) return;
+  let sec = 0, iv = null, recorder = null, stream = null, chunks = [], audioBlob = null, previewUrl = null;
+  let isRecording = false, sending = false;
+  openModal(`<div class="modal-head"><h3>🎤 Voice Note (up to 60s)</h3><button class="icon-btn" id="clVc">×</button></div>
+    <div class="card-flat" style="text-align:center;padding:22px;background:var(--amber-soft);">
       <div style="font-size:32px;font-weight:950;" id="vcTimer">0:00</div>
-      <div class="subtle">Explain a math or physics step clearly without typing equations.</div>
+      <div class="subtle" id="vcStatus">Tap Record to allow your microphone and speak.</div>
+      <div id="vcPreviewWrap" style="margin-top:12px;display:none;">
+        <audio id="vcPreview" controls style="width:100%;max-width:320px;height:36px;"></audio>
+      </div>
     </div>
     <div class="flex gap-8 mt-12">
-      <button class="btn btn-surface" style="flex:1;" id="vcRecBtn">● Start Recording</button>
-      <button class="btn btn-accent" style="flex:1;" id="vcSendBtn">Send Voice Note</button>
+      <button type="button" class="btn btn-surface" style="flex:1;" id="vcRecBtn">● Start Recording</button>
+      <button type="button" class="btn btn-accent" style="flex:1;" id="vcSendBtn" disabled>Send Voice Note</button>
     </div>`);
-  const stopRec = () => { if (iv) { clearInterval(iv); iv = null; } };
-  document.getElementById('clVc').addEventListener('click', () => { stopRec(); closeModal(); });
-  document.getElementById('vcRecBtn').addEventListener('click', e => {
-    if (iv) { stopRec(); e.target.textContent = '● Resume'; return; }
-    e.target.textContent = '❚❚ Pause';
-    iv = setInterval(() => {
-      sec = Math.min(60, sec + 1);
-      const elT = document.getElementById('vcTimer');
-      if (elT) elT.textContent = `0:${String(sec).padStart(2,'0')}`;
-      if (sec >= 60) stopRec();
-    }, 1000);
+
+  const cleanup = () => {
+    if (iv) { clearInterval(iv); iv = null; }
+    if (recorder && recorder.state !== 'inactive') { try { recorder.stop(); } catch (e) {} }
+    if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; }
+    if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch (e) {} previewUrl = null; }
+    isRecording = false;
+  };
+  const fmtSec = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const setStatus = txt => { const el = document.getElementById('vcStatus'); if (el) el.textContent = txt; };
+
+  const stopRecording = () => {
+    if (iv) { clearInterval(iv); iv = null; }
+    if (recorder && recorder.state !== 'inactive') {
+      try { recorder.stop(); } catch (e) {}
+    }
+    if (stream) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} stream = null; }
+    isRecording = false;
+    const rb = document.getElementById('vcRecBtn');
+    if (rb) rb.textContent = '↻ Record Again';
+  };
+
+  document.getElementById('clVc').addEventListener('click', () => { cleanup(); closeModal(); });
+
+  document.getElementById('vcRecBtn').addEventListener('click', async e => {
+    if (isRecording) { stopRecording(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setStatus('Your browser does not support voice recording.');
+      toast('Voice recording is not supported on this browser.');
+      return;
+    }
+    try {
+      audioBlob = null; chunks = []; sec = 0;
+      const pw = document.getElementById('vcPreviewWrap'); if (pw) pw.style.display = 'none';
+      const sbBtn = document.getElementById('vcSendBtn'); if (sbBtn) sbBtn.disabled = true;
+      const tEl = document.getElementById('vcTimer'); if (tEl) tEl.textContent = '0:00';
+      setStatus('Requesting microphone permission...');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      const mimeOpts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const chosenMime = mimeOpts.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+      recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        if (!chunks.length) { setStatus('No audio captured. Try again.'); return; }
+        audioBlob = new Blob(chunks, { type: recorder.mimeType || chosenMime || 'audio/webm' });
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(audioBlob);
+        const pa = document.getElementById('vcPreview');
+        if (pa) pa.src = previewUrl;
+        const wrap = document.getElementById('vcPreviewWrap');
+        if (wrap) wrap.style.display = 'block';
+        const sendB = document.getElementById('vcSendBtn');
+        if (sendB) sendB.disabled = false;
+        setStatus(`Recorded ${fmtSec(Math.max(1, sec))} — preview or tap Send!`);
+      };
+      recorder.start(250);
+      isRecording = true;
+      e.target.textContent = '■ Stop Recording';
+      setStatus('● Recording live...');
+      iv = setInterval(() => {
+        sec = Math.min(60, sec + 1);
+        const elT = document.getElementById('vcTimer');
+        if (elT) elT.textContent = fmtSec(sec);
+        if (sec >= 60) stopRecording();
+      }, 1000);
+    } catch (err) {
+      setStatus('Microphone blocked — allow mic access in your browser bar.');
+      toast('Mic error: ' + (err.message || 'Permission denied'));
+    }
   });
-  document.getElementById('vcSendBtn').addEventListener('click', () => {
-    stopRec();
-    const dur = `0:${String(Math.max(15, sec)).padStart(2,'0')}`;
-    active.msgs.push({ id: 'm' + Date.now(), from: 'me', text: '', time: 'Now', seen: true, mediaType: 'voice', voiceDur: dur });
-    saveState(); closeModal(); renderMessages(); toast(`Sent voice note (${dur})!`);
+
+  document.getElementById('vcSendBtn').addEventListener('click', async () => {
+    if (sending) return;
+    if (isRecording) {
+      stopRecording();
+      await new Promise(r => setTimeout(r, 250));
+    }
+    if (!audioBlob || audioBlob.size < 100) {
+      toast('Record a voice note first!');
+      return;
+    }
+    sending = true;
+    const sendBtn = document.getElementById('vcSendBtn');
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending...'; }
+    const dur = fmtSec(Math.max(1, sec));
+    const dmId = 'm' + Date.now();
+    try {
+      const voiceSrc = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read audio'));
+        reader.readAsDataURL(audioBlob);
+      });
+      // Try Supabase Storage bucket dm-media first for tiny payload; fallback to inline data URL
+      let finalUrl = voiceSrc;
+      if (sb && state.user?.id && typeof CV_BUCKETS === 'object' && CV_BUCKETS.dm) {
+        try {
+          const ext = (audioBlob.type || '').includes('mp4') ? 'm4a' : ((audioBlob.type || '').includes('ogg') ? 'ogg' : 'webm');
+          const path = `${state.user.id}/${dmId}.${ext}`;
+          const up = await sb.storage.from(CV_BUCKETS.dm).upload(path, audioBlob, { contentType: audioBlob.type || 'audio/webm', upsert: true });
+          if (!up.error) {
+            const pub = sb.storage.from(CV_BUCKETS.dm).getPublicUrl(path);
+            if (pub?.data?.publicUrl) finalUrl = pub.data.publicUrl;
+          }
+        } catch (stErr) {}
+      }
+      const msgObj = { id: dmId, from: 'me', text: '', time: 'Sending...', seen: false, mediaType: 'voice', voiceDur: dur, voiceUrl: finalUrl };
+      active.msgs.push(msgObj);
+      saveState();
+      cleanup();
+      closeModal();
+      renderMessages();
+
+      if (sb && state.user?.id && !active.isGroup) {
+        const tk = [state.user.name, active.name].map(x => String(x || '').trim().toLowerCase()).sort().join('__');
+        const peerMeta = (typeof PEER_PROFILES === 'object' && PEER_PROFILES && PEER_PROFILES[active.name]) ? PEER_PROFILES[active.name] : null;
+        const payloadText = `[CV_VOICE:${dur}]${finalUrl}`;
+        const { error } = await sb.from('cv_messages').insert({
+          id: dmId, thread_key: tk, sender_id: state.user.id, receiver_id: (peerMeta && peerMeta.id) ? peerMeta.id : null,
+          sender_name: state.user.name, receiver_name: active.name, sender_major: state.major || 'ST', text: payloadText
+        });
+        if (error) {
+          msgObj.time = 'Failed';
+          toast('Voice send failed: ' + error.message);
+        } else {
+          msgObj.time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          msgObj.seen = true;
+          toast(`✓ Voice note sent (${dur})`);
+        }
+        saveState();
+        if (state.view === 'messages') renderMessages();
+      } else {
+        msgObj.time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        msgObj.seen = true;
+        saveState();
+        toast(`Sent voice note (${dur})!`);
+      }
+    } catch (e) {
+      sending = false;
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = 'Send Voice Note'; }
+      toast('Could not send voice note: ' + (e.message || 'Error'));
+    }
   });
 }
 

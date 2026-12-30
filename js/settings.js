@@ -67,15 +67,31 @@ function renderFounderStudio() {
           </form>
         </div>
         <div class="card stack" style="gap:10px;">
-          <div class="flex items-center justify-between"><strong style="font-size:15px;">📊 Live Analytics & Activity</strong><span class="sticker st-green">● Live</span></div>
-          <div class="grid-3" style="gap:8px;">
-            <div class="card-flat"><strong style="font-size:18px;">${(state.posts||[]).length}</strong><div class="subtle">Posts</div></div>
-            <div class="card-flat"><strong style="font-size:18px;">${(state.qa||[]).length}</strong><div class="subtle">Q&amp;A Threads</div></div>
-            <div class="card-flat"><strong style="font-size:18px;">${(state.communities||[]).length}</strong><div class="subtle">Communities</div></div>
-            <div class="card-flat"><strong style="font-size:18px;">${state.resources.length}</strong><div class="subtle">Resources</div></div>
-            <div class="card-flat"><strong style="font-size:18px;">${(state.bannedUsers||[]).length}</strong><div class="subtle">Total Banned</div></div>
-            <div class="card-flat"><strong style="font-size:18px;">${(state.mutedUsers||[]).length}</strong><div class="subtle">Muted (24h)</div></div>
-          </div>
+          ${(() => {
+            const st = window._cvLiveStats || {};
+            const livePosts = st.posts != null ? st.posts : (state.posts||[]).length;
+            const liveComments = st.comments != null ? st.comments : (state.posts||[]).reduce((s,p)=>s+((p.comments||[]).length),0);
+            const liveStories = st.stories != null ? st.stories : (state.stories||[]).length;
+            const liveOnline = window._cvOnlineCount || 1;
+            return `<div class="flex items-center justify-between wrap gap-8">
+              <div><strong style="font-size:15px;">📊 Real Live Analytics</strong><div class="subtle" style="font-size:11px;">Unique 1/device · updated ${esc(st.updatedAt || 'just now')}</div></div>
+              <div class="flex gap-6 items-center">
+                <button type="button" class="btn btn-surface btn-sm" id="btnRefreshAnalytics">↻ Refresh</button>
+                <span class="sticker st-green">● Live</span>
+              </div>
+            </div>
+            <div class="grid-3" style="gap:8px;">
+              <div class="card-flat" style="border-color:#23A559;"><strong style="font-size:19px;color:#16A34A;" id="fsOnlineNow">${liveOnline}</strong><div class="subtle">Online Right Now</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${st.uniqueVisitors != null ? st.uniqueVisitors : '—'}</strong><div class="subtle">Unique Devices</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${st.accounts != null ? st.accounts : '—'}</strong><div class="subtle">Accounts</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${livePosts}</strong><div class="subtle">Live Posts</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${liveComments}</strong><div class="subtle">Comments</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${liveStories}</strong><div class="subtle">Stories (24h)</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${st.dms != null ? st.dms : '—'}</strong><div class="subtle">DMs Sent</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${st.openTickets != null ? st.openTickets : (state.tickets||[]).filter(x=>x.status!=='Resolved').length}</strong><div class="subtle">Open Tickets</div></div>
+              <div class="card-flat"><strong style="font-size:19px;">${state.resources.length}</strong><div class="subtle">Resources</div></div>
+            </div>`;
+          })()}
           <div class="stack" style="gap:5px;">
             <strong style="font-size:12.5px;">Resources by Major</strong>
             ${Object.values(MAJORS).map(mjItem => {

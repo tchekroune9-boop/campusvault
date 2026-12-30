@@ -2,62 +2,268 @@
 /* CampusVault: messages.js */
 // 9. PRIVATE MESSAGING (Dedicated full-page inbox)
 let _callTimerId = null;
-function openCallModal(targetName, isGroup, mode, membersList) {
+let _cvCallChannel = null;
+let _cvPC = null;
+let _cvLocalStream = null;
+let _cvRemoteStream = null;
+let _cvCallPeer = null;
+let _cvCallMode = 'voice';
+let _cvCallId = null;
+let _cvIncomingPopup = null;
+const _CV_ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+
+function _cvNormName(n) { return String(n || '').trim().toLowerCase(); }
+
+function _cvStopCallMedia() {
   if (_callTimerId) { clearInterval(_callTimerId); _callTimerId = null; }
-  let muted = false, camOff = mode !== 'video', secs = 0;
-  const myName = state.user?.name || state.profile?.name || 'You';
-  const myPfp = state.profile?.avatarImg || '';
-  const others = isGroup && Array.isArray(membersList) && membersList.length ? membersList : [targetName];
-  const tileColors = ['#2563EB', '#7C3AED', '#16A34A', '#D97706', '#E11D48', '#0891B2'];
+  if (_cvPC) { try { _cvPC.close(); } catch (e) {} _cvPC = null; }
+  if (_cvLocalStream) { try { _cvLocalStream.getTracks().forEach(t => t.stop()); } catch (e) {} _cvLocalStream = null; }
+  _cvRemoteStream = null;
+  _cvCallPeer = null;
+  _cvCallId = null;
+}
+
+function _cvRemoveIncomingPopup() {
+  if (_cvIncomingPopup && _cvIncomingPopup.parentNode) _cvIncomingPopup.remove();
+  _cvIncomingPopup = null;
+}
+
+function _cvSendSignal(payload) {
+  try {
+    if (!_cvCallChannel) return;
+    _cvCallChannel.send({ type: 'broadcast', event: 'cv_call', payload });
+  } catch (e) { console.warn('Call signal send error:', e); }
+}
+
+function _cvEnsureCallChannel() {
+  if (!sb || _cvCallChannel) return;
+  try {
+    _cvCallChannel = sb.channel('cv_calls_live')
+      .on('broadcast', { event: 'cv_call' }, async ({ payload }) => {
+        if (!payload || !state.user?.name) return;
+        const me = _cvNormName(state.user.name);
+        if (_cvNormName(payload.to) !== me) return;
+
+        if (payload.type === 'ring') {
+          if (_cvPC) {
+            _cvSendSignal({ type: 'busy', to: payload.from, from: state.user.name, callId: payload.callId });
+            return;
+          }
+          _cvShowIncomingCallPopup(payload.from, payload.mode || 'voice', payload.callId);
+        } else if (payload.type === 'accept' && payload.callId === _cvCallId) {
+          const st = document.getElementById('callStatusPill');
+          if (st) st.textContent = '● Connecting audio...';
+          await _cvCreateAndSendOffer(payload.from, payload.callId);
+        } else if (payload.type === 'decline' && payload.callId === _cvCallId) {
+          _cvStopCallMedia();
+          closeModal();
+          toast(`${payload.from} declined the call`);
+        } else if (payload.type === 'busy' && payload.callId === _cvCallId) {
+          _cvStopCallMedia();
+          closeModal();
+          toast(`${payload.from} is busy on another call`);
+        } else if (payload.type === 'offer' && payload.callId === _cvCallId) {
+          await _cvHandleOffer(payload.from, payload.callId, payload.sdp);
+        } else if (payload.type === 'answer' && payload.callId === _cvCallId) {
+          if (_cvPC) await _cvPC.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        } else if (payload.type === 'ice' && payload.callId === _cvCallId && payload.candidate) {
+          if (_cvPC) { try { await _cvPC.addIceCandidate(new RTCIceCandidate(payload.candidate)); } catch (e) {} }
+        } else if (payload.type === 'hangup' && payload.callId === _cvCallId) {
+          _cvRemoveIncomingPopup();
+          _cvStopCallMedia();
+          closeModal();
+          toast(`${payload.from} ended the call`);
+        }
+      })
+      .subscribe();
+  } catch (e) { console.warn('Call channel error:', e); }
+}
+
+function _cvShowIncomingCallPopup(fromName, mode, callId) {
+  _cvRemoveIncomingPopup();
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;right:18px;bottom:86px;z-index:9999;width:300px;max-width:calc(100vw - 24px);background:#18191C;color:#F2F3F5;border:2px solid #23A559;border-radius:16px;padding:14px;box-shadow:0 12px 32px rgba(0,0,0,0.45);font-family:inherit;';
+  const icon = mode === 'video' ? '📹' : '📞';
+  wrap.innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <div style="width:42px;height:42px;border-radius:50%;background:#23A559;display:grid;place-items:center;font-size:20px;flex-shrink:0;">${icon}</div>
+      <div style="min-width:0;flex:1;">
+        <div style="font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(fromName)}</div>
+        <div style="font-size:12px;color:#B5BAC1;">Incoming ${mode === 'video' ? 'Video' : 'Voice'} Call...</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" id="cvAnsCallBtn" style="flex:1;padding:9px 10px;border-radius:10px;border:none;background:#23A559;color:#fff;font-weight:800;cursor:pointer;">✓ Answer</button>
+      <button type="button" id="cvDecCallBtn" style="flex:1;padding:9px 10px;border-radius:10px;border:none;background:#DA373C;color:#fff;font-weight:800;cursor:pointer;">✕ Decline</button>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+  _cvIncomingPopup = wrap;
+
+  wrap.querySelector('#cvDecCallBtn').addEventListener('click', () => {
+    _cvSendSignal({ type: 'decline', to: fromName, from: state.user?.name || 'Student', callId });
+    _cvRemoveIncomingPopup();
+  });
+  wrap.querySelector('#cvAnsCallBtn').addEventListener('click', async () => {
+    _cvRemoveIncomingPopup();
+    _cvCallId = callId;
+    _cvCallPeer = fromName;
+    _cvCallMode = mode;
+    await _cvStartCallUI(fromName, mode, true);
+    _cvSendSignal({ type: 'accept', to: fromName, from: state.user?.name || 'Student', callId });
+  });
+}
+
+async function _cvSetupPeerConnection(peerName, callId) {
+  if (_cvPC) { try { _cvPC.close(); } catch (e) {} }
+  _cvPC = new RTCPeerConnection(_CV_ICE);
+  _cvRemoteStream = new MediaStream();
+
+  if (_cvLocalStream) {
+    _cvLocalStream.getTracks().forEach(t => _cvPC.addTrack(t, _cvLocalStream));
+  }
+  _cvPC.ontrack = ev => {
+    ev.streams[0].getTracks().forEach(tr => _cvRemoteStream.addTrack(tr));
+    const rv = document.getElementById('cvRemoteVideo');
+    const ra = document.getElementById('cvRemoteAudio');
+    if (rv && _cvCallMode === 'video') { rv.srcObject = _cvRemoteStream; rv.play().catch(() => {}); }
+    if (ra) { ra.srcObject = _cvRemoteStream; ra.play().catch(() => {}); }
+    const st = document.getElementById('callStatusPill');
+    if (st) { st.textContent = '● Live Connected'; st.style.background = '#23A559'; }
+  };
+  _cvPC.onicecandidate = ev => {
+    if (ev.candidate) {
+      _cvSendSignal({ type: 'ice', to: peerName, from: state.user?.name || 'Student', callId, candidate: ev.candidate });
+    }
+  };
+  _cvPC.onconnectionstatechange = () => {
+    const st = document.getElementById('callStatusPill');
+    if (!_cvPC || !st) return;
+    if (_cvPC.connectionState === 'connected') {
+      st.textContent = '● Live Connected';
+      st.style.background = '#23A559';
+    } else if (_cvPC.connectionState === 'disconnected' || _cvPC.connectionState === 'failed') {
+      st.textContent = '● Reconnecting...';
+      st.style.background = '#D97706';
+    }
+  };
+}
+
+async function _cvCreateAndSendOffer(peerName, callId) {
+  try {
+    await _cvSetupPeerConnection(peerName, callId);
+    const offer = await _cvPC.createOffer();
+    await _cvPC.setLocalDescription(offer);
+    _cvSendSignal({ type: 'offer', to: peerName, from: state.user?.name || 'Student', callId, sdp: offer });
+  } catch (e) {
+    toast('Call error: ' + (e.message || 'Could not start call'));
+  }
+}
+
+async function _cvHandleOffer(peerName, callId, sdp) {
+  try {
+    await _cvSetupPeerConnection(peerName, callId);
+    await _cvPC.setRemoteDescription(new RTCSessionDescription(sdp));
+    const answer = await _cvPC.createAnswer();
+    await _cvPC.setLocalDescription(answer);
+    _cvSendSignal({ type: 'answer', to: peerName, from: state.user?.name || 'Student', callId, sdp: answer });
+  } catch (e) {
+    toast('Call answer error: ' + (e.message || 'Failed'));
+  }
+}
+
+async function _cvStartCallUI(targetName, mode, isAnswer) {
+  _cvEnsureCallChannel();
+  let muted = false;
+  let camOff = mode !== 'video';
+  let secs = 0;
   const fmt = s => String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
-  const avatarHtml = (nm, img, idx, isMe, isMuted) => {
-    const init = String(nm || '?').trim().split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase();
-    const bg = tileColors[idx % tileColors.length];
-    const ring = isMe && isMuted ? 'box-shadow:0 0 0 3px #DA373C;' : (isMe ? 'box-shadow:0 0 0 3.5px #23A559;' : 'box-shadow:0 0 0 2px rgba(255,255,255,.16);');
-    return `<div style="position:relative;background:#1E1F22;border:1.5px solid #2B2D31;border-radius:16px;padding:18px 12px 12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:132px;">
-      <div style="position:relative;width:68px;height:68px;border-radius:50%;${ring}display:grid;place-items:center;background:${bg};color:#fff;font-size:22px;font-weight:900;overflow:visible;transition:box-shadow .18s;">
-        ${img ? `<img src="${img}" alt="${esc(nm)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;">` : init}
-        ${isMe && isMuted ? `<span style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#DA373C;border:2px solid #1E1F22;display:grid;place-items:center;font-size:11px;">🔇</span>` : (isMe ? `<span style="position:absolute;bottom:-2px;right:-2px;width:22px;height:22px;border-radius:50%;background:#23A559;border:2px solid #1E1F22;display:grid;place-items:center;font-size:11px;">🎤</span>` : '')}
+
+  try {
+    _cvLocalStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: mode === 'video' ? { width: { ideal: 640 }, height: { ideal: 360 } } : false
+    });
+  } catch (err) {
+    toast('Microphone/camera blocked — allow access in your browser.');
+    _cvStopCallMedia();
+    return;
+  }
+
+  openModal(`<div class="modal-head"><h3>${mode === 'video' ? '📹 Video Call' : '📞 Voice Call'} · ${esc(targetName)}</h3><button class="icon-btn" id="clCallX">×</button></div>
+    <div style="background:#111214;border:1.5px solid #1A1816;border-radius:16px;padding:16px;color:#F2F3F5;">
+      <div class="flex items-center justify-between wrap gap-8 mb-12">
+        <span class="sticker" id="callStatusPill" style="background:#D97706;color:#fff;border-color:#2B2D31;">${isAnswer ? '● Connecting...' : '● Ringing ' + esc(targetName) + '...'}</span>
+        <span style="font-size:12.5px;font-weight:800;color:#949BA4;" id="callTimerTxt">00:00</span>
       </div>
-      <div style="font-size:12.5px;font-weight:800;color:#F2F3F5;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(nm)}${isMe ? ' (You)' : ''}</div>
-    </div>`;
-  };
-  const draw = () => {
-    const tiles = [
-      avatarHtml(myName, myPfp, 0, true, muted),
-      ...others.map((nm, i) => avatarHtml(nm, '', i + 1, false, false))
-    ];
-    const cols = tiles.length <= 2 ? 'repeat(2, minmax(0, 1fr))' : 'repeat(auto-fit, minmax(120px, 1fr))';
-    openModal(`<div class="modal-head"><h3>${mode === 'video' ? '📹 Video Call' : '📞 Voice Channel'} · ${esc(targetName)}</h3><button class="icon-btn" id="clCallX">×</button></div>
-      <div style="background:#111214;border:1.5px solid #1A1816;border-radius:16px;padding:16px;">
-        <div class="flex items-center justify-between wrap gap-8 mb-12">
-          <span class="sticker" style="background:${camOff ? '#2B2D31' : '#23A559'};color:#fff;border-color:#2B2D31;">${camOff ? (mode === 'video' ? '● Voice Only' : '● Connected') : '● Camera Live'}</span>
-          <span style="font-size:12.5px;font-weight:800;color:#949BA4;" id="callTimerTxt">Calling… (${fmt(secs)})</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px;">
+        <div style="background:#1E1F22;border-radius:14px;overflow:hidden;min-height:140px;display:flex;align-items:center;justify-content:center;position:relative;">
+          ${mode === 'video' ? `<video id="cvLocalVideo" autoplay muted playsinline style="width:100%;height:140px;object-fit:cover;transform:scaleX(-1);"></video>` : `<div style="font-size:32px;">🎤</div>`}
+          <span style="position:absolute;bottom:6px;left:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,0.6);padding:2px 7px;border-radius:99px;">You</span>
         </div>
-        <div style="display:grid;grid-template-columns:${cols};gap:10px;margin-bottom:16px;">
-          ${tiles.join('')}
-        </div>
-        <div style="background:#1E1F22;border-radius:999px;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-sm" style="background:${muted ? '#DA373C' : '#2B2D31'};color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallMute">${muted ? '🔇 Unmute' : '🎤 Mute'}</button>
-          <button type="button" class="btn btn-sm" style="background:${camOff ? '#2B2D31' : '#2563EB'};color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallCam">${camOff ? '📷 Cam On' : '🚫 Cam Off'}</button>
-          <button type="button" class="btn btn-sm" style="background:#DA373C;color:#fff;border-color:#DA373C;border-radius:999px;" id="btnCallEnd">📵 Leave</button>
+        <div style="background:#1E1F22;border-radius:14px;overflow:hidden;min-height:140px;display:flex;align-items:center;justify-content:center;position:relative;">
+          ${mode === 'video' ? `<video id="cvRemoteVideo" autoplay playsinline style="width:100%;height:140px;object-fit:cover;"></video>` : `<div style="font-size:32px;">👤</div>`}
+          <audio id="cvRemoteAudio" autoplay></audio>
+          <span style="position:absolute;bottom:6px;left:8px;font-size:11px;font-weight:800;background:rgba(0,0,0,0.6);padding:2px 7px;border-radius:99px;">${esc(targetName)}</span>
         </div>
       </div>
-      <p class="subtle mt-8" style="font-size:11.5px;margin-bottom:0;text-align:center;">Discord-style call stage ready — live multi-device voice/video connects once WebRTC signaling is enabled.</p>`);
-    const hang = () => { if (_callTimerId) { clearInterval(_callTimerId); _callTimerId = null; } closeModal(); toast('Left call'); };
-    document.getElementById('clCallX').addEventListener('click', hang);
-    document.getElementById('btnCallEnd').addEventListener('click', hang);
-    document.getElementById('btnCallMute').addEventListener('click', () => { muted = !muted; draw(); });
-    document.getElementById('btnCallCam').addEventListener('click', () => { camOff = !camOff; draw(); });
+      <div style="background:#1E1F22;border-radius:999px;padding:8px 12px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm" style="background:#2B2D31;color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallMute">🎤 Mute</button>
+        ${mode === 'video' ? `<button type="button" class="btn btn-sm" style="background:#2563EB;color:#fff;border-color:#383A40;border-radius:999px;" id="btnCallCam">🚫 Cam Off</button>` : ''}
+        <button type="button" class="btn btn-sm" style="background:#DA373C;color:#fff;border-color:#DA373C;border-radius:999px;" id="btnCallEnd">📵 Hang Up</button>
+      </div>
+    </div>`);
+
+  const lv = document.getElementById('cvLocalVideo');
+  if (lv && _cvLocalStream) { lv.srcObject = _cvLocalStream; lv.play().catch(() => {}); }
+
+  const hang = () => {
+    if (_cvCallPeer && _cvCallId) {
+      _cvSendSignal({ type: 'hangup', to: _cvCallPeer, from: state.user?.name || 'Student', callId: _cvCallId });
+    }
+    _cvStopCallMedia();
+    closeModal();
+    toast('Call ended');
   };
-  draw();
+  document.getElementById('clCallX').addEventListener('click', hang);
+  document.getElementById('btnCallEnd').addEventListener('click', hang);
+  document.getElementById('btnCallMute').addEventListener('click', e => {
+    muted = !muted;
+    if (_cvLocalStream) _cvLocalStream.getAudioTracks().forEach(t => { t.enabled = !muted; });
+    e.target.textContent = muted ? '🔇 Unmute' : '🎤 Mute';
+    e.target.style.background = muted ? '#DA373C' : '#2B2D31';
+  });
+  const camBtn = document.getElementById('btnCallCam');
+  if (camBtn) camBtn.addEventListener('click', e => {
+    camOff = !camOff;
+    if (_cvLocalStream) _cvLocalStream.getVideoTracks().forEach(t => { t.enabled = !camOff; });
+    e.target.textContent = camOff ? '📷 Cam On' : '🚫 Cam Off';
+    e.target.style.background = camOff ? '#2B2D31' : '#2563EB';
+  });
+
+  if (_callTimerId) clearInterval(_callTimerId);
   _callTimerId = setInterval(() => {
     secs++;
     const t = document.getElementById('callTimerTxt');
-    if (t) t.textContent = 'Connected · ' + fmt(secs);
+    if (t) t.textContent = fmt(secs);
     else { clearInterval(_callTimerId); _callTimerId = null; }
   }, 1000);
 }
+
+async function openCallModal(targetName, isGroup, mode) {
+  if (!state.user?.name) { toast('Sign in to make calls'); return; }
+  _cvEnsureCallChannel();
+  _cvCallId = 'call_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+  _cvCallPeer = targetName;
+  _cvCallMode = mode || 'voice';
+  await _cvStartCallUI(targetName, _cvCallMode, false);
+  if (_cvLocalStream) {
+    _cvSendSignal({ type: 'ring', to: targetName, from: state.user.name, mode: _cvCallMode, callId: _cvCallId });
+  }
+}
+
+// Always listen for incoming calls as soon as user is logged in (on any page!)
+setInterval(() => { if (sb && state.user?.name && !_cvCallChannel) _cvEnsureCallChannel(); }, 2500);
 
 let replyDraft = null;
 function renderMessages() {
@@ -99,6 +305,7 @@ function renderMessages() {
               ${active.isGroup ? `<strong>${esc(active.name)}</strong>` : `<button type="button" class="link-btn" style="font-size:14.5px;font-weight:900;" data-view-profile="${esc(active.name)}" data-view-maj="${esc(active.major)}">${esc(active.name)}</button>`}
               <span class="sticker st-soft">${active.isGroup ? 'Group' : active.major}</span>
               ${active.online && state.profile.showOnline ? '<span class="subtle">Online</span>' : ''}
+              <span class="sticker st-blue" id="dmTypingLive" style="display:none;font-size:10.5px;">typing...</span>
               ${state.studyStatus?.text && state.studyStatus.expiresAt > Date.now() ? `<span class="status-pill-live" style="font-size:10.5px;padding:2px 8px;">${esc(state.studyStatus.text)}</span>` : ''}
             </div>
             <div class="flex gap-6 wrap">
@@ -190,7 +397,17 @@ function renderMessages() {
     </div>
   `;
   el.querySelectorAll('[data-dmt]').forEach(b => b.addEventListener('click', () => { state.dmTab = b.dataset.dmt; saveState(); renderMessages(); }));
-  el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => { state.activeDm = b.dataset.dm; const c = state.dms.find(x => x.id === state.activeDm); if (c) c.unread = 0; saveState(); renderNav(); renderMessages(); }));
+  el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => {
+    state.activeDm = b.dataset.dm;
+    const c = state.dms.find(x => x.id === state.activeDm);
+    if (c) {
+      c.unread = 0;
+      if (!c.isGroup && typeof cvBroadcastRead === 'function') cvBroadcastRead(c.name);
+    }
+    saveState();
+    renderNav();
+    renderMessages();
+  }));
   document.getElementById('btnNewGroup').addEventListener('click', () => requireAuth(() => {
     const peers = Object.keys(PEER_PROFILES);
     openModal(`<div class="modal-head"><h3>👥 Create Group Chat</h3><button class="icon-btn" id="clNg">×</button></div>
@@ -293,11 +510,42 @@ function renderMessages() {
     const pdBtn = document.getElementById('dmPdfBtn'); if (pdBtn) pdBtn.addEventListener('click', () => requireAuth(() => openSendDmPdfModal(active)));
     const vcBtn = document.getElementById('dmVoiceBtn'); if (vcBtn) vcBtn.addEventListener('click', () => requireAuth(() => openVoiceNoteModal(active)));
     el.querySelectorAll('[data-play-voice]').forEach(b => b.addEventListener('click', () => {
-      const vb = document.getElementById('vb_' + b.dataset.playVoice);
+      const mid = b.dataset.playVoice;
+      const msg = active.msgs.find(x => x.id === mid);
+      const vb = document.getElementById('vb_' + mid);
+      if (!window._cvVoicePlayer) window._cvVoicePlayer = {};
+      const existing = window._cvVoicePlayer[mid];
+      if (existing && !existing.paused) {
+        existing.pause();
+        b.textContent = '▶';
+        if (vb) vb.classList.remove('playing');
+        return;
+      }
+      if (msg && msg.voiceUrl) {
+        Object.keys(window._cvVoicePlayer).forEach(k => {
+          try { window._cvVoicePlayer[k].pause(); } catch (e) {}
+          const ob = el.querySelector(`[data-play-voice="${k}"]`);
+          const ovb = document.getElementById('vb_' + k);
+          if (ob) ob.textContent = '▶';
+          if (ovb) ovb.classList.remove('playing');
+        });
+        const audio = existing || new Audio(msg.voiceUrl);
+        window._cvVoicePlayer[mid] = audio;
+        b.textContent = '❚❚';
+        if (vb) vb.classList.add('playing');
+        audio.onended = () => { b.textContent = '▶'; if (vb) vb.classList.remove('playing'); };
+        audio.onerror = () => { b.textContent = '▶'; if (vb) vb.classList.remove('playing'); toast('Could not play voice note.'); };
+        audio.play().catch(err => {
+          b.textContent = '▶';
+          if (vb) vb.classList.remove('playing');
+          toast('Audio blocked: ' + (err.message || 'Tap again'));
+        });
+        return;
+      }
       const on = b.textContent === '▶';
       b.textContent = on ? '❚❚' : '▶';
       if (vb) vb.classList.toggle('playing', on);
-      if (on) setTimeout(() => { b.textContent = '▶'; if (vb) vb.classList.remove('playing'); }, 3500);
+      if (on) setTimeout(() => { b.textContent = '▶'; if (vb) vb.classList.remove('playing'); }, 2500);
     }));
     const openMsgActions = mid => {
       const msg = active.msgs.find(x => x.id === mid); if (!msg) return;
@@ -389,6 +637,16 @@ function renderMessages() {
       document.querySelectorAll('[data-pick-em]').forEach(eb => eb.addEventListener('click', () => { msg.react = eb.dataset.pickEm; saveState(); closeModal(); renderMessages(); }));
       const cr = document.getElementById('clrRct'); if (cr) cr.addEventListener('click', () => { msg.react = ''; saveState(); closeModal(); renderMessages(); });
     }));
+    const _dmInpLive = document.getElementById('dmInp');
+    if (_dmInpLive && active && !active.isGroup) {
+      let _lastTypTs = 0;
+      _dmInpLive.addEventListener('input', () => {
+        if (Date.now() - _lastTypTs > 1800 && typeof cvBroadcastTyping === 'function') {
+          _lastTypTs = Date.now();
+          cvBroadcastTyping(active.name);
+        }
+      });
+    }
     const f = document.getElementById('dmForm'); if (f) f.addEventListener('submit', e => {
       e.preventDefault();
       requireAuth(() => {

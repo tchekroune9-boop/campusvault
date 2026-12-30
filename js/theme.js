@@ -23,6 +23,20 @@ function applyTheme() {
   document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
   if (state.theme !== 'dark' && state.theme !== 'light') state.theme = 'light';
   document.documentElement.setAttribute('data-theme', state.theme);
+  document.documentElement.style.colorScheme = state.theme;
+  const themeBtn = document.getElementById('btnTheme');
+  if (themeBtn) {
+    themeBtn.title = state.theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode';
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+    themeBtn.innerHTML = state.theme === 'dark'
+      ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>'
+      : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+  }
+  const mobThemeBtn = document.getElementById('btnMobTheme');
+  if (mobThemeBtn) {
+    mobThemeBtn.textContent = state.theme === 'dark' ? '☀' : '☾';
+    mobThemeBtn.title = state.theme === 'dark' ? 'Switch to Light mode' : 'Switch to Dark mode';
+  }
   const activeId = _previewThemeId || state.profile?.theme || 'classic';
   const root = document.documentElement.style;
   if (activeId === 'hollow') {
@@ -36,18 +50,19 @@ function applyTheme() {
     root.setProperty('--bg', state.theme === 'dark' ? '#1B1608' : '#FEFCE8'); root.setProperty('--surface', state.theme === 'dark' ? '#27200C' : '#FFFFFF');
   } else if (activeId === 'midnight') {
     root.setProperty('--accent', '#0EA5E9'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#0369A144' : '#E0F2FE');
-    root.setProperty('--bg', '#09090B'); root.setProperty('--surface', '#18181B');
+    if (state.theme === 'dark') { root.setProperty('--bg', '#09090B'); root.setProperty('--surface', '#18181B'); }
+    else { root.removeProperty('--bg'); root.removeProperty('--surface'); }
   } else if (activeId === 'emerald') {
     root.setProperty('--accent', '#059669'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#04785744' : '#D1FAE5');
     root.setProperty('--bg', state.theme === 'dark' ? '#041A13' : '#ECFDF5'); root.setProperty('--surface', state.theme === 'dark' ? '#062C20' : '#FFFFFF');
   } else if (activeId === 'galaxy') {
-    root.setProperty('--accent', '#8B5CF6'); root.setProperty('--accent-soft', '#8B5CF633'); root.setProperty('--bg', '#100D24'); root.setProperty('--surface', '#1C1738');
+    root.setProperty('--accent', '#8B5CF6'); root.setProperty('--accent-soft', '#8B5CF633'); if (state.theme === 'dark') { root.setProperty('--bg', '#100D24'); root.setProperty('--surface', '#1C1738'); } else { root.removeProperty('--bg'); root.removeProperty('--surface'); }
   } else if (activeId === 'royal') {
-    root.setProperty('--accent', '#D97706'); root.setProperty('--accent-soft', '#D9770633'); root.setProperty('--bg', '#1B160B'); root.setProperty('--surface', '#2B2110');
+    root.setProperty('--accent', '#D97706'); root.setProperty('--accent-soft', '#D9770633'); if (state.theme === 'dark') { root.setProperty('--bg', '#1B160B'); root.setProperty('--surface', '#2B2110'); } else { root.removeProperty('--bg'); root.removeProperty('--surface'); }
   } else if (activeId === 'cyber') {
-    root.setProperty('--accent', '#06B6D4'); root.setProperty('--accent-soft', '#06B6D433'); root.setProperty('--bg', '#08131C'); root.setProperty('--surface', '#102331');
+    root.setProperty('--accent', '#06B6D4'); root.setProperty('--accent-soft', '#06B6D433'); if (state.theme === 'dark') { root.setProperty('--bg', '#08131C'); root.setProperty('--surface', '#102331'); } else { root.removeProperty('--bg'); root.removeProperty('--surface'); }
   } else if (activeId === 'inferno') {
-    root.setProperty('--accent', '#F97316'); root.setProperty('--accent-soft', '#F9731633'); root.setProperty('--bg', '#1D0B0B'); root.setProperty('--surface', '#301212');
+    root.setProperty('--accent', '#F97316'); root.setProperty('--accent-soft', '#F9731633'); if (state.theme === 'dark') { root.setProperty('--bg', '#1D0B0B'); root.setProperty('--surface', '#301212'); } else { root.removeProperty('--bg'); root.removeProperty('--surface'); }
   } else {
     root.removeProperty('--bg'); root.removeProperty('--surface');
     root.setProperty('--accent', m.color);
@@ -63,7 +78,22 @@ function toast(msg) {
 function requireAuth(cb) { if (state.user) { cb(); return; } toast('Sign in to interact'); openAuthModal(cb); }
 
 function nav(view) {
-  if (view !== 'profile') state.viewingPeer = null; state.view = view; saveState(); renderAll(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (state.view === 'study' && view !== 'study') {
+    state.activeStudyYtId = '';
+    document.querySelectorAll('#view-study iframe').forEach(fr => { try { fr.src = 'about:blank'; } catch (e) {} });
+    document.querySelectorAll('#view-study video, #view-study audio').forEach(m => { try { m.pause(); } catch (e) {} });
+  }
+  if (view === 'notifications' && Array.isArray(state.notifs)) {
+    let hadUnread = false;
+    state.notifs.forEach(n => { if (!n.read) { n.read = true; hadUnread = true; } });
+    if (hadUnread) saveState();
+  }
+  if (view !== 'profile') state.viewingPeer = null;
+  state.view = view;
+  saveState();
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 function openMajorPage(code) { state.detailMajor = code; state.major = code; saveState(); nav('major-detail'); }
 function openModulePage(modId, tab = 'courses') {
   const { major } = findMod(modId);

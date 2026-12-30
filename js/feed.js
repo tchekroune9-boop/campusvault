@@ -4,13 +4,13 @@
 function postCardHtml(p, compact = false) {
   const pm = mj(p.major);
   const saved = state.savedPosts.includes(p.id);
-  const isF = state.following.includes(p.author);
+  const isF = (state.following || []).some(fn => String(fn || '').trim().toLowerCase() === String(p.author || '').trim().toLowerCase());
   const isMine = state.user && !p.anon && p.author === state.user.name;
   const totVotes = p.poll ? p.poll.reduce((s, o) => s + o.votes, 0) : 0;
   return `<article class="post-card">
     <div class="flex items-center justify-between gap-10">
       <div class="flex items-center gap-10">
-        <span class="avatar ${p.anon ? 'anon' : ''}" style="overflow:hidden;${p.anon ? '' : `background:${pm.color};cursor:pointer;`}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}" title="View profile"`}>${p.anon ? '?' : (p.authorAvatar ? `<img src="${p.authorAvatar}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : esc(p.author.slice(0,2).toUpperCase()))}</span>
+        ${(() => { const liveAv = p.anon ? '' : (typeof cvGetLiveAvatar === 'function' ? cvGetLiveAvatar(p.author, p.authorAvatar) : p.authorAvatar); return `<span class="avatar ${p.anon ? 'anon' : ''}" style="overflow:hidden;${p.anon ? '' : `background:${pm.color};cursor:pointer;`}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}" title="View profile"`}>${p.anon ? '?' : (liveAv ? `<img src="${liveAv}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;">` : esc(p.author.slice(0,2).toUpperCase()))}</span>`; })()}
         <div>
           <div class="flex items-center gap-6 wrap">
             <strong style="font-size:13.5px;${p.anon ? '' : 'cursor:pointer;text-decoration:underline;text-decoration-color:rgba(0,0,0,0.2);'}" ${p.anon ? '' : `data-view-profile="${esc(p.author)}" data-view-maj="${esc(p.major)}"`}>${esc(p.anon ? 'Anonymous Student' : p.author)}</strong>
@@ -47,7 +47,7 @@ function renderFeed() {
   const tabs = [['for_you','All'],['following','Following'],['major','My Major'],['question','Questions'],['resource','Resources'],['announcement','Announcements'],['poll','Polls'],['anon','Anon']];
   const list = state.posts.filter(p => {
     if (state.feedTab === 'for_you') return true;
-    if (state.feedTab === 'following') return !p.anon && state.following.includes(p.author);
+    if (state.feedTab === 'following') return !p.anon && (state.following || []).some(fn => String(fn || '').trim().toLowerCase() === String(p.author || '').trim().toLowerCase());
     if (state.feedTab === 'major') return p.major === state.major;
     if (state.feedTab === 'poll') return !!p.poll;
     if (state.feedTab === 'anon') return p.anon;
@@ -61,13 +61,39 @@ function renderFeed() {
     </div>` : ''}
     <div class="feed-split">
       <div>
-        <div class="stories-card">
-          <div class="flex items-center justify-between"><strong style="font-size:14px;">Campus Stories · 24h</strong><span class="subtle">${(state.stories || DEFAULT_STORIES).length} active</span></div>
-          <div class="stories-row">
-            <button class="story-item" id="btnAddStory"><span class="story-ring add"><span class="story-avatar">+</span></span><span>+ Story</span></button>
-            ${(state.stories || DEFAULT_STORIES).map(s => `<button class="story-item" data-story="${s.id}"><span class="story-ring" style="--ring-color:${s.seen ? '#A8A29E' : mj(s.major).color};--ring-soft:${s.seen ? 'var(--soft)' : mj(s.major).soft};"><span class="story-avatar" style="${s.img ? `background-image:url('${s.img}');background-size:cover;background-position:center;color:transparent;` : ''}">${esc(s.init)}</span></span><span>${esc(s.name)}</span></button>`).join('')}
-          </div>
-        </div>
+        ${(() => {
+          const allStories = Array.isArray(state.stories) ? state.stories : [];
+          const meName = String(state.user?.name || '').trim().toLowerCase();
+          const meFirst = meName.split(' ')[0];
+          const folSet = new Set((state.following || []).map(x => String(x || '').trim().toLowerCase()));
+          const folFirsts = new Set((state.following || []).map(x => String(x || '').trim().toLowerCase().split(' ')[0]));
+          const allowed = allStories.filter(s => {
+            const sn = String(s.name || '').trim().toLowerCase();
+            if (!sn) return false;
+            if (meName && (sn === meName || sn === meFirst || (s.authorId && state.user?.id && s.authorId === state.user.id))) return true;
+            return folSet.has(sn) || folFirsts.has(sn);
+          });
+          const groupedMap = new Map();
+          allowed.forEach(s => {
+            const gk = String(s.name || 'Student').trim().toLowerCase();
+            if (!groupedMap.has(gk)) groupedMap.set(gk, { key: gk, name: s.name, init: s.init, major: s.major, items: [] });
+            groupedMap.get(gk).items.push(s);
+          });
+          const storyGroups = Array.from(groupedMap.values());
+          return `<div class="stories-card">
+            <div class="flex items-center justify-between"><strong style="font-size:14px;">Stories · Following &amp; You</strong><span class="subtle">${storyGroups.length} ${storyGroups.length === 1 ? 'person' : 'people'}</span></div>
+            <div class="stories-row">
+              <button class="story-item" id="btnAddStory"><span class="story-ring add"><span class="story-avatar">+</span></span><span>+ Story</span></button>
+              ${storyGroups.length ? storyGroups.map(g => {
+                const latest = g.items[0];
+                const allSeen = g.items.every(x => x.seen);
+                const liveAv = typeof cvGetLiveAvatar === 'function' ? cvGetLiveAvatar(g.name, latest.img) : latest.img;
+                const badge = g.items.length > 1 ? `<span style="position:absolute;bottom:-2px;right:-2px;background:var(--accent);color:#fff;font-size:9.5px;font-weight:900;min-width:17px;height:17px;border-radius:99px;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--surface);padding:0 3px;">${g.items.length}</span>` : '';
+                return `<button class="story-item" data-story="${latest.id}" title="${g.items.length} ${g.items.length === 1 ? 'story' : 'stories'}"><span class="story-ring" style="position:relative;--ring-color:${allSeen ? '#A8A29E' : mj(g.major).color};--ring-soft:${allSeen ? 'var(--soft)' : mj(g.major).soft};"><span class="story-avatar" style="${liveAv ? `background-image:url('${liveAv}');background-size:cover;background-position:center;color:transparent;` : ''}">${esc(g.init)}</span>${badge}</span><span>${esc(g.name)}</span></button>`;
+              }).join('') : `<span class="subtle" style="align-self:center;font-size:12px;padding-inline-start:6px;">Follow students to see their 24h stories here.</span>`}
+            </div>
+          </div>`;
+        })()}
         <div class="pill-row mb-12">
           ${tabs.map(([id,lb]) => `<button class="chip ${state.feedTab === id ? 'active' : ''}" data-ftab="${id}">${lb}</button>`).join('')}
           <button class="chip" style="border-color:var(--violet);color:var(--violet);" data-nav="qa">❓ Academic Q&A</button>
@@ -88,9 +114,34 @@ function renderFeed() {
         ${(() => {
           const myPts = state.myScore || 0;
           const myNm = (state.user?.name || state.profile.name || 'You');
-          const board = [
-            { name: myNm, maj: state.major, pts: myPts, isMe: true }
-          ].sort((a, b) => b.pts - a.pts);
+          const _bMap = new Map();
+          const _bAdd = (nm, maj, pts, isMe) => {
+            if (!nm || nm === 'Anonymous Student') return;
+            const k = nm.trim().toLowerCase();
+            const cur = _bMap.get(k) || { name: nm, maj: maj || 'ST', pts: 0, isMe: false };
+            cur.pts = Math.max(cur.pts, Number(pts || 0));
+            if (isMe) cur.isMe = true;
+            _bMap.set(k, cur);
+          };
+          if (state.user) _bAdd(myNm, state.user.major || state.major, myPts, true);
+          if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) {
+            Object.values(PEER_PROFILES).forEach(pr => {
+              if (!pr || !pr.name) return;
+              _bAdd(pr.name, pr.major, 0, state.user && pr.name.toLowerCase() === myNm.toLowerCase());
+            });
+          }
+          (state.posts || []).forEach(pt => {
+            if (!pt.author || pt.anon) return;
+            const k = pt.author.trim().toLowerCase();
+            const likes = pt.reactions ? Object.values(pt.reactions).reduce((a, b) => a + (Number(b) || 0), 0) : Number(pt.likes || 0);
+            _bAdd(pt.author, pt.major, (_bMap.get(k)?.pts || 0) + 3 + likes, state.user && k === myNm.toLowerCase());
+          });
+          (state.qa || []).forEach(q => {
+            if (!q.author) return;
+            const k = q.author.trim().toLowerCase();
+            _bAdd(q.author, q.major, (_bMap.get(k)?.pts || 0) + 5, state.user && k === myNm.toLowerCase());
+          });
+          const board = Array.from(_bMap.values()).sort((a, b) => b.pts - a.pts);
           const myRank = board.findIndex(x => x.isMe) + 1;
           const top3Cutoff = board[2] ? board[2].pts : 0;
           const gap = myRank <= 3 ? 0 : Math.max(1, top3Cutoff - myPts + 1);
@@ -153,4 +204,17 @@ function renderFeed() {
     document.getElementById('goTop3Feed').addEventListener('click', closeModal);
   });
   bindCommon(el);
+}
+
+if (!window._cvTop3Ticker) {
+  window._cvTop3Ticker = setInterval(() => {
+    const el = document.getElementById('top3Countdown');
+    if (!el) return;
+    const FIVE_H = 5 * 3600 * 1000;
+    const rem = Math.max(0, FIVE_H - (Date.now() % FIVE_H));
+    const hh = String(Math.floor(rem / 3600000)).padStart(2, '0');
+    const mm = String(Math.floor((rem % 3600000) / 60000)).padStart(2, '0');
+    const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
+    el.textContent = `Next Top 3 · ${hh}:${mm}:${ss}`;
+  }, 1000);
 }

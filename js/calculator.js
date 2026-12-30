@@ -37,6 +37,12 @@ function renderCalc() {
   if (state.user) {
     addPerson(state.user.name, state.user.major || state.major, state.user.role || 'student', xp);
   }
+  if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) {
+    Object.values(PEER_PROFILES).forEach(pr => {
+      if (!pr || !pr.name) return;
+      addPerson(pr.name, pr.major || 'ST', pr.role || 'student', 0);
+    });
+  }
   (state.posts || []).forEach(p => {
     const k = (p.author || '').toLowerCase();
     if (!k || p.anon) return;

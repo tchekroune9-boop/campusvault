@@ -1,3 +1,17 @@
+function cvGetLiveAvatar(name, fallback) {
+  const nm = String(name || '').trim();
+  if (!nm) return fallback || '';
+  if (state.user?.name && nm.toLowerCase() === state.user.name.trim().toLowerCase()) {
+    return state.profile?.avatarImg || fallback || '';
+  }
+  if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) {
+    const direct = PEER_PROFILES[nm];
+    if (direct?.avatarImg) return direct.avatarImg;
+    const foundKey = Object.keys(PEER_PROFILES).find(k => k.toLowerCase() === nm.toLowerCase());
+    if (foundKey && PEER_PROFILES[foundKey]?.avatarImg) return PEER_PROFILES[foundKey].avatarImg;
+  }
+  return fallback || '';
+}
 /* CampusVault: main.js */
 document.querySelectorAll('.brand, .mob-brand').forEach(b => b.addEventListener('click', () => nav('home')));
 /* CampusVault: main.js */
@@ -7,7 +21,16 @@ document.getElementById('btnMobSearch').addEventListener('click', openSearch);
 const _tsiBtn = document.getElementById('btnTopSignIn'); if (_tsiBtn) _tsiBtn.addEventListener('click', () => state.user ? nav('profile') : openAuthModal());
 document.getElementById('btnTopNewPost').addEventListener('click', () => requireAuth(openCreatePostModal));
 document.getElementById('mobFab').addEventListener('click', () => requireAuth(openCreatePostModal));
-document.getElementById('btnTheme').addEventListener('click', () => { state.theme = state.theme === 'dark' ? 'light' : 'dark'; saveState(); applyTheme(); toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode'); });
+document.addEventListener('click', e => {
+  const tb = e.target.closest('#btnTheme, #btnMobTheme');
+  if (!tb) return;
+  e.preventDefault();
+  _previewThemeId = null;
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  saveState();
+  applyTheme();
+  toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode');
+});
 document.getElementById('miniTimer').addEventListener('click', () => nav('study'));
 document.querySelectorAll('#langSwitch button').forEach(b => b.addEventListener('click', () => { state.lang = b.dataset.lang; saveState(); renderAll(); toast(t('lang_updated')); }));
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); } if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z') { if (state.user?.role === 'founder' || state.user?.role === 'admin') { e.preventDefault(); openFounderCommandPrompt(); } } if (e.key === 'Escape') { if (!_modalLocked) closeModal(); closeDrawer(); } });
@@ -123,6 +146,21 @@ async function cvSaveProfileMedia() {
       avatar_img: av || null,
       banner_img: bn || null
     };
+    const myNmLower = String(state.user.name || '').trim().toLowerCase();
+    if (Array.isArray(state.posts)) {
+      state.posts.forEach(pt => {
+        if (!pt.anon && String(pt.author || '').trim().toLowerCase() === myNmLower) {
+          pt.authorAvatar = av || '';
+        }
+      });
+    }
+    if (typeof PEER_PROFILES === 'object' && PEER_PROFILES && state.user.name && PEER_PROFILES[state.user.name]) {
+      PEER_PROFILES[state.user.name].avatarImg = av || '';
+      PEER_PROFILES[state.user.name].bannerImg = bn || '';
+    }
+    saveState();
+    if (state.view === 'feed' && typeof renderFeed === 'function') renderFeed();
+    sb.from('cv_posts').update({ author_avatar: av || null }).eq('author_id', state.user.id).then(() => {}).catch(() => {});
     const { error } = await sb.from('profiles').update(patch).eq('id', state.user.id);
     if (error) {
       console.warn('Profile media sync error:', error.message);
@@ -198,9 +236,15 @@ async function cvLoadPosts() {
 async function cvLoadPublicProfiles() {
   if (!sb) return;
   try {
-    const { data, error } = await sb
+    let { data, error } = await sb
       .from('profiles')
-      .select('id,display_name,username,major,role,is_verified,bio,university,avatar_img,banner_img');
+      .select('id,display_name,username,major,role,is_verified,bio,university,avatar_img,banner_img,is_private');
+    if (error && /is_private/i.test(error.message || '')) {
+      const fb = await sb
+        .from('profiles')
+        .select('id,display_name,username,major,role,is_verified,bio,university,avatar_img,banner_img');
+      data = fb.data; error = fb.error;
+    }
     if (error || !Array.isArray(data)) return;
     if (typeof PEER_PROFILES === 'object' && PEER_PROFILES) {
       data.forEach(p => {
@@ -212,6 +256,7 @@ async function cvLoadPublicProfiles() {
           major: p.major || 'ST',
           role: p.role || 'student',
           isVerified: !!p.is_verified,
+          isPrivate: !!p.is_private,
           bio: p.bio || 'L1 CampusVault student.',
           univ: p.university || 'Université de Béjaïa',
           avatarImg: p.avatar_img || '',
@@ -264,6 +309,13 @@ async function cvLoadStories() {
   } catch (e) { console.warn('cvLoadStories error:', e); }
 }
 
+function cvParseDmPayload(rawText) {
+  const txt = String(rawText || '');
+  const m = txt.match(/^\[CV_VOICE:([0-9:]+)\](.+)$/s);
+  if (m) return { text: '', mediaType: 'voice', voiceDur: m[1], voiceUrl: m[2] };
+  return { text: txt };
+}
+
 async function cvLoadDms() {
   if (!sb || !state.user?.name) return;
   try {
@@ -287,7 +339,7 @@ async function cvLoadDms() {
       byPeer.get(peerName.toLowerCase()).msgs.push({
         id: m.id,
         from: fromMe ? 'me' : 'them',
-        text: m.text || '',
+        ...cvParseDmPayload(m.text),
         time: timeLbl,
         seen: true
       });
@@ -357,19 +409,31 @@ async function cvLoadComments() {
 }
 
 async function cvToggleFollowOnline(targetName, isNowFollowing) {
-  if (!sb || !state.user?.id || !targetName) return;
+  if (!sb || !state.user?.id || !targetName) return { ok: true };
   try {
-    const me = state.user.name;
+    const me = String(state.user.name || '').trim();
+    const tgt = String(targetName || '').trim();
+    if (!me || !tgt) return { ok: false, error: 'Missing account name' };
     if (isNowFollowing) {
-      await sb.from('cv_follows').upsert({ follower_name: me, target_name: targetName, follower_id: state.user.id }, { onConflict: 'follower_name,target_name' });
-      await sb.from('cv_notifications').insert({
-        id: 'nf' + Date.now(), target_name: targetName, type: 'follow',
+      let { error } = await sb.from('cv_follows').upsert(
+        { follower_name: me, target_name: tgt, follower_id: state.user.id },
+        { onConflict: 'follower_name,target_name' }
+      );
+      if (error && /column .*follower_id|on conflict|unique/i.test(error.message || '')) {
+        const ins = await sb.from('cv_follows').insert({ follower_name: me, target_name: tgt });
+        error = ins.error && !/duplicate|23505/i.test(ins.error.message || '') ? ins.error : null;
+      }
+      if (error) { console.warn('cvToggleFollowOnline follow error:', error); return { ok: false, error: error.message }; }
+      sb.from('cv_notifications').insert({
+        id: 'nf' + Date.now(), target_name: tgt, type: 'follow',
         text: `🎉 ${me} started following you!`
-      });
+      }).then(() => {}).catch(() => {});
     } else {
-      await sb.from('cv_follows').delete().eq('follower_name', me).eq('target_name', targetName);
+      const { error } = await sb.from('cv_follows').delete().eq('follower_name', me).eq('target_name', tgt);
+      if (error) { console.warn('cvToggleFollowOnline unfollow error:', error); return { ok: false, error: error.message }; }
     }
-  } catch (e) { console.warn('cvToggleFollowOnline:', e); }
+    return { ok: true };
+  } catch (e) { console.warn('cvToggleFollowOnline:', e); return { ok: false, error: e.message || 'Network error' }; }
 }
 
 
@@ -410,7 +474,7 @@ async function cvLoadNotifications() {
     let added = 0;
     data.forEach(r => {
       if (!seen.has(r.id)) {
-        state.notifs.unshift({ id: r.id, type: r.type || 'info', text: r.text, time: 'Live', read: false });
+        state.notifs.unshift({ id: r.id, type: r.type || 'info', cat: (r.type === 'follow' || r.type === 'like' || r.type === 'comment' || r.type === 'dm') ? 'social' : 'system', text: r.text, time: r.created_at ? new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live', read: false });
         added++;
       }
     });
@@ -469,6 +533,20 @@ async function cvLoadStudyRooms() {
 
 
 let _cvDmChannel = null;
+window._cvTypingPeers = window._cvTypingPeers || {};
+function cvBroadcastTyping(peerName) {
+  try {
+    if (!_cvDmChannel || !state.user?.name || !peerName) return;
+    _cvDmChannel.send({ type: 'broadcast', event: 'typing', payload: { from: state.user.name, to: peerName, ts: Date.now() } });
+  } catch (e) {}
+}
+function cvBroadcastRead(peerName) {
+  try {
+    if (!_cvDmChannel || !state.user?.name || !peerName) return;
+    _cvDmChannel.send({ type: 'broadcast', event: 'read', payload: { from: state.user.name, to: peerName, ts: Date.now() } });
+  } catch (e) {}
+}
+
 function cvSubscribeRealtimeDms() {
   if (!sb || !state.user?.name || _cvDmChannel) return;
   try {
@@ -491,14 +569,50 @@ function cvSubscribeRealtimeDms() {
         }
         if (conv.msgs.some(x => x.id === m.id)) return;
         const t = new Date(m.created_at || Date.now());
-        conv.msgs.push({ id: m.id, from: fromMe ? 'me' : 'them', text: m.text || '', time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
+        conv.msgs.push({ id: m.id, from: fromMe ? 'me' : 'them', ...cvParseDmPayload(m.text), time: t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: true });
         if (!fromMe) {
-          conv.unread = (Number(conv.unread) || 0) + 1;
-          toast(`💬 ${peerName}: ${(m.text || '').slice(0, 40)}`);
+          const isOpenNow = state.view === 'messages' && state.activeDm === conv.id;
+          conv.unread = isOpenNow ? 0 : (Number(conv.unread) || 0) + 1;
+          if (isOpenNow && typeof cvBroadcastRead === 'function') cvBroadcastRead(sender);
+          const previewTxt = String(m.text || '').startsWith('[CV_VOICE:') ? '🎤 Voice note' : (m.text || '').slice(0, 40);
+          if (!isOpenNow) toast(`💬 ${peerName}: ${previewTxt}`);
         }
         saveState();
         if (typeof renderNav === 'function') renderNav();
         if (state.view === 'messages' && typeof renderMessages === 'function') renderMessages();
+      })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        if (!payload || !payload.to || payload.to.trim().toLowerCase() !== me) return;
+        const from = String(payload.from || '').trim().toLowerCase();
+        if (!from) return;
+        window._cvTypingPeers[from] = Date.now() + 3500;
+        const tEl = document.getElementById('dmTypingLive');
+        if (tEl && state.view === 'messages') {
+          const active = (state.dms || []).find(d => d.id === state.activeDm);
+          if (active && active.name.trim().toLowerCase() === from) {
+            tEl.textContent = `${active.name} is typing...`;
+            tEl.style.display = 'inline-block';
+          }
+        }
+        setTimeout(() => {
+          if ((window._cvTypingPeers[from] || 0) <= Date.now()) {
+            delete window._cvTypingPeers[from];
+            const el2 = document.getElementById('dmTypingLive');
+            if (el2) el2.style.display = 'none';
+          }
+        }, 3600);
+      })
+      .on('broadcast', { event: 'read' }, ({ payload }) => {
+        if (!payload || !payload.to || payload.to.trim().toLowerCase() !== me) return;
+        const reader = String(payload.from || '').trim().toLowerCase();
+        const conv = (state.dms || []).find(d => !d.isGroup && d.name.trim().toLowerCase() === reader);
+        if (!conv) return;
+        let changed = false;
+        conv.msgs.forEach(msg => { if (msg.from === 'me' && !msg.seen && msg.time !== 'Failed') { msg.seen = true; changed = true; } });
+        if (changed) {
+          saveState();
+          if (state.view === 'messages' && state.activeDm === conv.id && typeof renderMessages === 'function') renderMessages();
+        }
       })
       .subscribe();
   } catch (e) { console.warn('Realtime DM subscribe error:', e); }
@@ -510,10 +624,11 @@ function cvSubscribeRealtimeFeed() {
   if (!sb || _cvFeedChannel) return;
   try {
     _cvFeedChannel = sb.channel('cv_feed_live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_posts' }, () => { cvLoadPosts().then(cvLoadComments); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_posts' }, () => { cvLoadPosts().then(cvLoadComments); if (state.view === 'founder') cvLoadLiveAnalytics(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_stories' }, () => { cvLoadStories(); })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_comments' }, () => { cvLoadComments(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_comments' }, () => { cvLoadComments(); if (state.view === 'founder') cvLoadLiveAnalytics(); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cv_notifications' }, () => { if (state.user) cvLoadNotifications(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'cv_tickets' }, () => { if (state.user) cvLoadTickets(); })
       .subscribe();
   } catch (e) { console.warn('Realtime feed subscribe error:', e); }
 }
@@ -586,7 +701,7 @@ renderAll();
       const { data } = await sb.auth.getSession();
       if (data?.session?.user) {
         await cvSyncProfile(data.session.user);
-        await Promise.all([cvLoadDms(), cvLoadFollows(), cvLoadNotifications(), cvLoadStudyRooms()]);
+        await Promise.all([cvLoadDms(), cvLoadFollows(), cvLoadNotifications(), cvLoadStudyRooms(), cvLoadTickets()]);
         cvSubscribeRealtimeDms();
         renderAll();
       } else {
@@ -609,3 +724,131 @@ renderAll();
     openAuthModal(null, 'signin', false);
   }
 })();
+
+async function cvSaveTicketOnline(t) {
+  if (!sb || !t?.id) return;
+  try {
+    await sb.from('cv_tickets').upsert({
+      id: t.id,
+      owner_id: t.ownerId || null,
+      owner_name: t.ownerName || 'Student',
+      assigned_admin: t.assignedAdmin || '',
+      cat: t.cat || 'Bug Report',
+      prio: t.prio || 'Normal',
+      status: t.status || 'Open',
+      subject: t.subject || '',
+      msgs: Array.isArray(t.msgs) ? t.msgs : [],
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'id' });
+  } catch (e) { console.warn('cvSaveTicketOnline:', e); }
+}
+
+async function cvLoadTickets() {
+  if (!sb || !state.user?.id) return;
+  try {
+    const { data, error } = await sb.from('cv_tickets').select('*').order('updated_at', { ascending: false }).limit(80);
+    if (error || !Array.isArray(data)) return;
+    state.tickets = data.map(r => ({
+      id: r.id,
+      ownerId: r.owner_id,
+      ownerName: r.owner_name || 'Student',
+      assignedAdmin: r.assigned_admin || '',
+      cat: r.cat || 'Bug Report',
+      prio: r.prio || 'Normal',
+      status: r.status || 'Open',
+      subject: r.subject || '',
+      updated: r.updated_at ? new Date(r.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live',
+      msgs: Array.isArray(r.msgs) ? r.msgs : []
+    }));
+    saveState();
+    if (state.view === 'support' && typeof renderSupport === 'function') renderSupport();
+  } catch (e) {}
+}
+
+window._cvOnlineCount = window._cvOnlineCount || 1;
+window._cvLiveStats = window._cvLiveStats || null;
+let _cvPresenceChannel = null;
+
+function cvGetDeviceId() {
+  try {
+    let id = localStorage.getItem('cv_device_id');
+    if (!id) {
+      id = 'dev_' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '_' + Math.random().toString(36).slice(2, 12)));
+      localStorage.setItem('cv_device_id', id);
+    }
+    return id;
+  } catch (e) {
+    return 'dev_sess_' + Date.now();
+  }
+}
+
+async function cvTrackUniqueVisitor() {
+  if (!sb) return;
+  try {
+    const devId = cvGetDeviceId();
+    await sb.from('cv_visitors').upsert(
+      { device_id: devId, last_seen: new Date().toISOString() },
+      { onConflict: 'device_id' }
+    );
+  } catch (e) {}
+}
+
+function cvStartOnlinePresence() {
+  if (!sb || _cvPresenceChannel) return;
+  try {
+    const devId = cvGetDeviceId();
+    _cvPresenceChannel = sb.channel('cv_online_now', { config: { presence: { key: devId } } });
+    _cvPresenceChannel
+      .on('presence', { event: 'sync' }, () => {
+        const st = _cvPresenceChannel.presenceState();
+        window._cvOnlineCount = Math.max(1, Object.keys(st || {}).length);
+        const onEl = document.getElementById('fsOnlineNow');
+        if (onEl) onEl.textContent = String(window._cvOnlineCount);
+      })
+      .subscribe(async status => {
+        if (status === 'SUBSCRIBED') {
+          await _cvPresenceChannel.track({ online_at: new Date().toISOString(), role: state.user?.role || 'guest' });
+        }
+      });
+  } catch (e) {}
+}
+
+async function cvLoadLiveAnalytics() {
+  if (!sb) return null;
+  try {
+    const safeCount = async (table, extraFn) => {
+      try {
+        let q = sb.from(table).select('*', { count: 'exact', head: true });
+        if (extraFn) q = extraFn(q);
+        const { count, error } = await q;
+        return error ? null : Number(count || 0);
+      } catch (e) { return null; }
+    };
+    const [visitors, accounts, posts, comments, stories, dms, tickets] = await Promise.all([
+      safeCount('cv_visitors'),
+      safeCount('profiles'),
+      safeCount('cv_posts'),
+      safeCount('cv_comments'),
+      safeCount('cv_stories'),
+      safeCount('cv_messages'),
+      safeCount('cv_tickets', q => q.neq('status', 'Resolved'))
+    ]);
+    window._cvLiveStats = {
+      onlineNow: Number(window._cvOnlineCount || 1),
+      uniqueVisitors: visitors,
+      accounts,
+      posts: posts != null ? posts : (state.posts || []).length,
+      comments: comments != null ? comments : (state.posts || []).reduce((s, p) => s + ((p.comments || []).length), 0),
+      stories: stories != null ? stories : (state.stories || []).length,
+      dms,
+      openTickets: tickets,
+      resources: (state.resources || []).length,
+      updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    };
+    if (state.view === 'founder' && typeof renderFounderStudio === 'function') renderFounderStudio();
+    return window._cvLiveStats;
+  } catch (e) { return null; }
+}
+
+setTimeout(() => { cvTrackUniqueVisitor(); cvStartOnlinePresence(); cvLoadLiveAnalytics(); }, 1500);
+setInterval(() => { if (!document.hidden && state.view === 'founder') cvLoadLiveAnalytics(); }, 15000);
