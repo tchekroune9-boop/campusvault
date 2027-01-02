@@ -1,3 +1,83 @@
+
+/* Cloudflare Turnstile: public site key belongs in the browser; secret stays server-side. */
+const CV_TURNSTILE_SITE_KEY = '0x4AAAAAAHNP012GkMXE5XLF';
+let cvTurnstileScriptPromise = null;
+let cvTurnstileWidgetId = null;
+
+function cvLoadTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (cvTurnstileScriptPromise) return cvTurnstileScriptPromise;
+  cvTurnstileScriptPromise = new Promise((resolve, reject) => {
+    const existing = document.querySelector('script[data-cv-turnstile]');
+    const script = existing || document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.dataset.cvTurnstile = 'true';
+    script.onload = () => window.turnstile ? resolve(window.turnstile) : reject(new Error('Cloudflare verification could not load.'));
+    script.onerror = () => reject(new Error('Cloudflare verification could not load. Check your connection and try again.'));
+    if (!existing) document.head.appendChild(script);
+  });
+  return cvTurnstileScriptPromise;
+}
+
+async function cvRenderTurnstile() {
+  const container = document.getElementById('auTurnstile');
+  if (!container) return;
+  try {
+    const turnstile = await cvLoadTurnstile();
+    // The modal may have been closed while the script was loading.
+    if (!document.getElementById('auTurnstile')) return;
+    if (cvTurnstileWidgetId !== null) {
+      try { turnstile.remove(cvTurnstileWidgetId); } catch (_) {}
+      cvTurnstileWidgetId = null;
+    }
+    container.innerHTML = '';
+    cvTurnstileWidgetId = turnstile.render(container, {
+      sitekey: CV_TURNSTILE_SITE_KEY,
+      theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'auto',
+      callback: () => {
+        const err = document.getElementById('auStepErr');
+        if (err && /verification/i.test(err.textContent || '')) {
+          err.textContent = '';
+          err.style.display = 'none';
+        }
+      },
+      'expired-callback': () => {
+        const err = document.getElementById('auStepErr');
+        if (err) { err.textContent = 'Verification expired. Please complete it again.'; err.style.display = 'block'; }
+      },
+      'error-callback': () => {
+        const err = document.getElementById('auStepErr');
+        if (err) { err.textContent = 'Verification could not load. Please refresh and try again.'; err.style.display = 'block'; }
+      }
+    });
+  } catch (err) {
+    const errEl = document.getElementById('auStepErr');
+    if (errEl) { errEl.textContent = err.message || 'Could not load bot verification.'; errEl.style.display = 'block'; }
+  }
+}
+
+async function cvVerifyTurnstileToken() {
+  if (!window.turnstile || cvTurnstileWidgetId === null) {
+    throw new Error('Please wait for the security check to load, then try again.');
+  }
+  const token = window.turnstile.getResponse(cvTurnstileWidgetId);
+  if (!token) throw new Error('Please complete the Cloudflare security check first.');
+  const response = await fetch('/api/verify-turnstile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token })
+  });
+  let result = {};
+  try { result = await response.json(); } catch (_) {}
+  if (!response.ok || result.success !== true) {
+    try { window.turnstile.reset(cvTurnstileWidgetId); } catch (_) {}
+    throw new Error(result.error || 'Security verification failed. Please try again.');
+  }
+  return true;
+}
+
 function openLanguagePickerModal(onDone) {
   openModal(`
     <div style="text-align:center;padding:8px 4px;">
@@ -171,6 +251,10 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
 
         <div class="cv-step-pane" data-step-pane="3">
           <div class="card-flat" id="auReviewBox" style="background:var(--soft);font-size:13px;line-height:1.5;"></div>
+          <div style="margin-top:12px;">
+            <div class="subtle" style="font-size:12px;font-weight:800;margin-bottom:7px;">Security check</div>
+            <div id="auTurnstile" aria-label="Cloudflare bot verification"></div>
+          </div>
           <div class="flex gap-8 mt-12">
             <button type="button" class="btn btn-surface" id="auBack3" style="flex:1;">← Back</button>
             <button class="btn btn-accent" type="submit" style="flex:2;padding:11px;font-size:14px;font-weight:900;">Create Account ✓</button>
@@ -216,6 +300,7 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
         const mjVal = document.getElementById('auMajor')?.value || 'Choose later';
         const box = document.getElementById('auReviewBox');
         if (box) box.innerHTML = `<strong>Ready to join CampusVault?</strong><div class="mt-4">Name: <strong>${esc(nm)}</strong> (${esc(hd)})</div><div>Email: <strong>${esc(em)}</strong></div><div>Birth date: <strong>${esc(db)}</strong> · Major: <strong>${esc(mjVal)}</strong></div>`;
+        cvRenderTurnstile();
       }
     };
     document.getElementById('auNext1')?.addEventListener('click', () => {
@@ -274,6 +359,10 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
         } catch (uErr) {
           if (uErr && String(uErr.message || '').includes('already taken')) throw uErr;
         }
+        // Verify the Cloudflare token on the server before creating the Supabase account.
+        if (submitBtn) submitBtn.textContent = 'Checking security...';
+        await cvVerifyTurnstileToken();
+        if (submitBtn) submitBtn.textContent = 'Creating account...';
         if (pickedMaj) { state.major = pickedMaj; state.majorChosen = true; }
         state.profile.handle = cleanHandle;
         state.profile.birthDate = dobVal;
@@ -315,7 +404,10 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
       } else {
         toast(err?.message || 'Could not create account — please check your details.', 'error');
       }
-      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = isUp ? 'Create Account →' : 'Sign In →'; }
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = isUp ? 'Create Account ✓' : 'Sign In →'; }
+      if (tab === 'signup' && window.turnstile && cvTurnstileWidgetId !== null) {
+        try { window.turnstile.reset(cvTurnstileWidgetId); } catch (_) {}
+      }
     }
   });
 }
