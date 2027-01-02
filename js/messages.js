@@ -325,14 +325,21 @@ function renderMessages() {
           <button type="button" class="chip ${state.dmTab === 'archived' ? 'active' : ''}" data-dmt="archived" style="justify-content:center;font-size:11.5px;padding:5px 4px;">General (${genCount})</button>
           <button type="button" class="chip ${state.dmTab === 'requests' ? 'active' : ''}" data-dmt="requests" style="justify-content:center;font-size:11.5px;padding:5px 4px;">Requests${reqCount ? ` (${reqCount})` : ''}</button>
         </div>
-        ${filtered.length ? filtered.map(c => `<button class="dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}">
-          <span class="avatar" style="background:${mj(c.major).color};position:relative;">${c.isGroup ? 'G' : c.name.slice(0,2).toUpperCase()}${c.online && state.profile.showOnline ? '<span class="cv-online-dot"></span>' : ''}</span>
-          <div style="flex:1;min-width:0;">
-            <div class="flex items-center gap-6"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.name)}</strong><span class="subtle" style="font-size:10.5px;">${esc(c.msgs.at(-1)?.time || '')}</span></div>
-            <div class="subtle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${c.unread ? 'color:var(--ink);font-weight:800;' : ''}">${esc(c.msgs.at(-1)?.text || (c.msgs.at(-1)?.mediaType === 'voice' ? '🎤 Voice message' : (c.msgs.at(-1)?.mediaType === 'photo' ? '📷 Sent a photo' : '')))}</div>
+        ${filtered.length ? filtered.map(c => `<div class="cv-swipe-wrap cv-dm-swipe">
+          <div class="cv-swipe-actions">
+            <button type="button" class="cv-sw-btn cv-sw-arch" data-sw-arch="${c.id}" aria-label="${c.archived ? 'Unarchive' : 'Archive'}">${c.archived ? 'Inbox' : 'Archive'}</button>
+            <button type="button" class="cv-sw-btn cv-sw-mute" data-sw-mute="${c.id}" aria-label="${c.muted ? 'Unmute' : 'Mute'}">${c.muted ? 'Unmute' : 'Mute'}</button>
+            <button type="button" class="cv-sw-btn cv-sw-del" data-sw-del="${c.id}" aria-label="Delete">Delete</button>
           </div>
-          ${c.unread ? `<span class="cv-unread-dot" title="${c.unread} unread"></span>` : ''}
-        </button>`).join('') : `<div class="subtle" style="padding:20px;text-align:center;">No conversations found.</div>`}
+          <button class="cv-swipe-fg dm-item ${active && active.id === c.id ? 'active' : ''}" data-dm="${c.id}" style="width:100%;">
+            <span class="avatar" style="background:${mj(c.major).color};position:relative;">${c.isGroup ? 'G' : c.name.slice(0,2).toUpperCase()}${c.online && state.profile.showOnline ? '<span class="cv-online-dot"></span>' : ''}</span>
+            <div style="flex:1;min-width:0;">
+              <div class="flex items-center gap-6"><strong style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(c.name)}${c.muted ? ' 🔕' : ''}</strong><span class="subtle" style="font-size:10.5px;">${esc(c.msgs.at(-1)?.time || '')}</span></div>
+              <div class="subtle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${c.unread ? 'color:var(--ink);font-weight:800;' : ''}">${esc(c.msgs.at(-1)?.text || (c.msgs.at(-1)?.mediaType === 'voice' ? '🎤 Voice message' : (c.msgs.at(-1)?.mediaType === 'photo' ? '📷 Sent a photo' : '')))}</div>
+            </div>
+            ${c.unread ? `<span class="cv-unread-dot" title="${c.unread} unread"></span>` : ''}
+          </button>
+        </div>`).join('') : `<div class="subtle" style="padding:20px;text-align:center;">No conversations found.</div>`}
       </div>
       <div class="dm-chat ${!_dmMobileOpenChat ? 'mobile-hide' : ''}">
         ${active ? `
@@ -378,7 +385,7 @@ function renderMessages() {
                     <span style="font-size:15px;">${expired ? '🔒' : '👁'}</span>
                   </button>`;
                 } else {
-                  mediaHtml = `<div class="dm-photo-box" data-open-dm-photo="${m.id}"><img src="${m.imgData}" alt="Shared photo"></div>`;
+                  mediaHtml = `<div class="dm-photo-box" data-open-dm-photo="${m.id}"><img src="${cvSafeImgUrl(m.imgData)}" alt="Shared photo"></div>`;
                 }
               } else if (m.mediaType === 'voice') {
                 const bars = [8,14,18,12,20,10,16,22,11,15,9,17,13,19,10,14];
@@ -387,6 +394,8 @@ function renderMessages() {
                   <div class="voice-bars" id="vb_${m.id}">${bars.map(h => `<i style="height:${h}px"></i>`).join('')}</div>
                   <span class="subtle" style="font-weight:800;">${esc(m.voiceDur || '0:18')}</span>
                 </div>`;
+              } else if (m.mediaType === 'sticker' && m.mediaUrl) {
+                mediaHtml = `<img src="${cvSafeImgUrl(m.mediaUrl)}" alt="${esc(m.stickerName || 'Sticker')}" style="width:118px;height:118px;object-fit:contain;display:block;border-radius:12px;">`;
               } else if (m.mediaType === 'pdf') {
                 const isSaved = m.resId && state.savedRes.includes(m.resId);
                 mediaHtml = `<div class="dm-pdf-card">
@@ -453,6 +462,37 @@ function renderMessages() {
     if (typeof toast === 'function') toast(clean ? 'Note updated!' : 'Note cleared');
   });
   const _mb = document.getElementById('dmMobBackBtn'); if (_mb) _mb.addEventListener('click', () => { _dmMobileOpenChat = false; renderMessages(); });
+  el.querySelectorAll('[data-sw-arch]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const d = state.dms.find(x => x.id === b.dataset.swArch);
+    if (!d) return;
+    d.archived = !d.archived; saveState(); renderMessages();
+    toast(d.archived ? 'Conversation archived' : 'Moved to Primary', 'info');
+  }));
+  el.querySelectorAll('[data-sw-mute]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const d = state.dms.find(x => x.id === b.dataset.swMute);
+    if (!d) return;
+    d.muted = !d.muted; saveState(); renderMessages();
+    toast(d.muted ? 'Conversation muted' : 'Conversation unmuted', 'info');
+  }));
+  el.querySelectorAll('[data-sw-del]').forEach(b => b.addEventListener('click', e => {
+    e.stopPropagation();
+    const id = b.dataset.swDel;
+    const d = state.dms.find(x => x.id === id);
+    if (!d) return;
+    openModal(`<div class="modal-head"><h3>Delete conversation?</h3><button type="button" class="icon-btn" id="clSwDel">×</button></div>
+      <p class="muted" style="margin:0 0 14px;">Remove your chat with <strong>${esc(d.name)}</strong> from your list?</p>
+      <div class="flex gap-8"><button type="button" class="btn btn-surface" id="canSwDel" style="flex:1;">Cancel</button><button type="button" class="btn btn-danger" id="okSwDel" style="flex:1;">Delete</button></div>`);
+    document.getElementById('clSwDel').addEventListener('click', closeModal);
+    document.getElementById('canSwDel').addEventListener('click', closeModal);
+    document.getElementById('okSwDel').addEventListener('click', () => {
+      state.dms = state.dms.filter(x => x.id !== id);
+      if (state.activeDm === id) state.activeDm = state.dms[0]?.id || null;
+      saveState(); closeModal(); renderMessages(); toast('Conversation deleted', 'info');
+    });
+  }));
+  if (typeof cvBindSwipeActions === 'function') cvBindSwipeActions(el);
   el.querySelectorAll('[data-dm]').forEach(b => b.addEventListener('click', () => {
     state.activeDm = b.dataset.dm;
     _dmMobileOpenChat = true;
@@ -676,9 +716,42 @@ function renderMessages() {
     const EMOJI_SET = ['❤️','😂','🔥','👍','😮','😢','🙏','💯','🧠','🎉','👏','✨'];
     const emBtn = document.getElementById('dmEmojiBtn');
     if (emBtn) emBtn.addEventListener('click', () => {
-      openModal(`<div class="modal-head"><h3>😀 Pick an Emoji</h3><button class="icon-btn" id="clEmjC">×</button></div>
-        <div class="flex gap-8 wrap">${EMOJI_SET.map(em => `<button type="button" class="btn btn-surface" style="font-size:20px;padding:6px 12px;" data-ins-em="${em}">${em}</button>`).join('')}</div>`);
+      const myStickers = Array.isArray(state.customStickers) ? state.customStickers : [];
+      const html = `<div class="modal-head"><h3>😀 Emoji &amp; 🏷 Stickers</h3><button class="icon-btn" id="clEmjC">×</button></div>
+        <div class="mb-12">
+          <div class="subtle mb-8" style="font-size:11.5px;font-weight:800;">Emojis</div>
+          <div class="flex gap-6 wrap">${EMOJI_SET.map(em => `<button type="button" class="btn btn-surface" style="font-size:20px;padding:6px 11px;" data-ins-em="${em}">${em}</button>`).join('')}</div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-8">
+            <span class="subtle" style="font-size:11.5px;font-weight:800;">My Stickers (${myStickers.length})</span>
+            <label class="btn btn-accent btn-sm" style="cursor:pointer;font-size:11px;">+ New Sticker<input type="file" id="dmAddStickerInp" accept="image/*" hidden></label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;max-height:190px;overflow-y:auto;">
+            ${myStickers.map((st, idx) => `<button type="button" class="card-flat" data-send-sticker="${idx}" style="padding:4px;cursor:pointer;" title="Send ${esc(st.name || 'Sticker')}">
+              <img src="${st.dataUrl}" alt="${esc(st.name || 'Sticker')}" style="width:100%;height:60px;object-fit:contain;display:block;">
+            </button>`).join('') || '<div class="subtle" style="grid-column:1/-1;font-size:12px;">Add custom stickers here or in your Profile → Stickers tab!</div>'}
+          </div>
+        </div>`;
+      openModal(html);
       document.getElementById('clEmjC').addEventListener('click', closeModal);
+      const dmStInp = document.getElementById('dmAddStickerInp');
+      if (dmStInp) dmStInp.addEventListener('change', e => {
+        const f = e.target.files[0]; if (!f) return;
+        if (!Array.isArray(state.customStickers)) state.customStickers = [];
+        const rd = new FileReader();
+        rd.onload = () => {
+          state.customStickers.unshift({ id: 'stk' + Date.now(), name: (f.name || 'Sticker').replace(/\.[^.]+$/, '').slice(0, 18), dataUrl: rd.result });
+          saveState(); closeModal(); toast('Sticker saved! Re-open to send.');
+        };
+        rd.readAsDataURL(f);
+      });
+      document.querySelectorAll('[data-send-sticker]').forEach(sbBtn => sbBtn.addEventListener('click', () => {
+        const st = myStickers[Number(sbBtn.dataset.sendSticker)];
+        if (!st || !active) return;
+        active.msgs.push({ id: 'm' + Date.now(), from: 'me', text: '', mediaType: 'sticker', mediaUrl: st.dataUrl, stickerName: st.name || 'Sticker', time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), seen: false });
+        saveState(); closeModal(); renderMessages(); toast('Sticker sent!');
+      }));
       document.querySelectorAll('[data-ins-em]').forEach(eb => eb.addEventListener('click', () => {
         const inp = document.getElementById('dmInp');
         if (inp) { inp.value += eb.dataset.insEm; inp.focus(); }

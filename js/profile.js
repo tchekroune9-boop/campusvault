@@ -68,6 +68,54 @@ const PROFILE_THEMES = [
     id: 'inferno', name: 'Inferno', icon: '🔥', task: 'Reach 1,000 real followers',
     cardBg: '#240D0D', cardText: '#FFF7ED', mutedText: '#FDBA74', borderColor: '#EA580C', shadow: '0 4px 0 #991B1B',
     bannerBg: 'linear-gradient(135deg,#1C0707 0%,#991B1B 52%,#F97316 100%)', badgeBg: '#7F1D1D', badgeText: '#FED7AA', tag: '1K Followers'
+  },
+  {
+    id: 'y2k', name: 'Y2K Campus', icon: '💿', task: 'Spend 15 min on CampusVault',
+    progText: '0 / 15 min', pct: 0,
+    cardBg: 'linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%)', cardText: '#0F172A', mutedText: '#475569',
+    borderColor: '#3B82F6', shadow: '0 4px 0 #2563EB',
+    bannerBg: 'linear-gradient(135deg, #2563EB 0%, #60A5FA 52%, #A3E635 100%)',
+    badgeBg: '#111827', badgeText: '#BEF264', tag: '15m Active'
+  },
+  {
+    id: 'signal', name: 'Signal Green', icon: '📡', task: 'Spend 20 min on CampusVault',
+    progText: '0 / 20 min', pct: 0,
+    cardBg: 'linear-gradient(180deg, #F6F7EE 0%, #EDF2E1 100%)', cardText: '#1F2A14', mutedText: '#4B5A3A',
+    borderColor: '#2E531A', shadow: '0 4px 0 #2E531A',
+    bannerBg: 'linear-gradient(135deg, #1E3A10 0%, #3F6D22 55%, #BE185D 100%)',
+    badgeBg: '#BE185D', badgeText: '#FFFFFF', tag: '20m Active'
+  },
+  {
+    id: 'aero', name: 'Aero Glass', icon: '💠', task: 'Spend 45 min on CampusVault',
+    progText: '0 / 45 min', pct: 0,
+    cardBg: 'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(224,242,254,0.88) 100%)', cardText: '#0C4A6E', mutedText: '#0369A1',
+    borderColor: '#38BDF8', shadow: '0 6px 18px rgba(14,165,233,0.22)',
+    bannerBg: 'linear-gradient(180deg, #7DD3FC 0%, #0EA5E9 52%, #0284C7 100%)',
+    badgeBg: '#0284C7', badgeText: '#FFFFFF', tag: '45m Active'
+  },
+  {
+    id: 'frontier', name: 'Frontier Slate', icon: '🧭', task: 'Invite 3 friends with your link',
+    progText: '0 / 3', pct: 0,
+    cardBg: '#F4F8FB', cardText: '#0F2B46', mutedText: '#486581',
+    borderColor: '#1E4E79', shadow: '0 4px 0 #0F3D5E',
+    bannerBg: 'linear-gradient(135deg, #0F3D5E 0%, #1E4E79 60%, #3B82A6 100%)',
+    badgeBg: '#0F3D5E', badgeText: '#E0F2FE', tag: '3 Invites'
+  },
+  {
+    id: 'softcyber', name: 'Soft Cyber', icon: '🌃', task: 'Spend 90 min on CampusVault',
+    progText: '0 / 90 min', pct: 0,
+    cardBg: 'linear-gradient(180deg, #13192D 0%, #0D1221 100%)', cardText: '#E2E8F0', mutedText: '#94A3B8',
+    borderColor: '#38BDF8', shadow: '0 0 18px rgba(56,189,248,0.2)',
+    bannerBg: 'linear-gradient(135deg, #0C1020 0%, #1E293B 48%, #4F46E5 100%)',
+    badgeBg: '#38BDF8', badgeText: '#082F49', tag: '90m Active'
+  },
+  {
+    id: 'nostalgia', name: 'Nostalgia Cream', icon: '📜', task: 'Reach 25 real followers',
+    progText: '0 / 25', pct: 0,
+    cardBg: 'linear-gradient(180deg, #FFF9EC 0%, #F5ECD7 100%)', cardText: '#3E1F1D', mutedText: '#6F4E37',
+    borderColor: '#3E1F1D', shadow: '0 4px 0 #3E1F1D',
+    bannerBg: 'linear-gradient(135deg, #3E1F1D 0%, #7C2D12 58%, #B45309 100%)',
+    badgeBg: '#3E1F1D', badgeText: '#FDE68A', tag: '25 Followers'
   }
 ];
 
@@ -97,18 +145,18 @@ function getCampusBadges(followers) {
 function renderProfile() {
   if (state.viewingPeer) {
     const vp = state.viewingPeer;
-    const peer = { name: vp.name, handle: vp.handle || ('@' + vp.name.toLowerCase().replace(/[^a-z0-9]/g, '')), major: vp.major || 'ST', univ: vp.univ || 'Université de Béjaïa', bio: vp.bio || 'L1 CampusVault student.', followers: Number(vp.followers ?? 0), following: 0, streak: 'Student', badge: 'L1 Peer', isPrivate: false, theme: 'classic', ...(PEER_PROFILES[vp.name] || {}) };
+    const peer = { name: vp.name, handle: vp.handle || ('@' + vp.name.toLowerCase().replace(/[^a-z0-9]/g, '')), major: vp.major || 'ST', univ: vp.univ || 'CampusVault', bio: vp.bio || 'L1 CampusVault student.', followers: Number(vp.followers ?? 0), following: 0, streak: 'Student', badge: 'L1 Peer', isPrivate: false, theme: 'classic', ...(PEER_PROFILES[vp.name] || {}) };
     const pm = mj(peer.major);
     const pt = PROFILE_THEMES.find(t => t.id === (peer.theme || 'classic')) || PROFILE_THEMES[0];
-    const isF = state.following.includes(peer.name);
+    const isF = (state.following || []).some(fn => String(fn || '').trim().toLowerCase() === String(peer.name || '').trim().toLowerCase());
     const pLocked = peer.isPrivate && !isF;
-    const pPosts = state.posts.filter(x => !x.anon && x.author === peer.name);
+    const pPosts = state.posts.filter(x => !x.anon && String(x.author || '').trim().toLowerCase() === String(peer.name || '').trim().toLowerCase());
     const pRes = state.resources.filter(r => r.major === peer.major).slice(0, 4);
     const elp = document.getElementById('view-profile');
     elp.innerHTML = `
       <div class="mb-12"><button class="btn btn-surface btn-sm" id="btnBackMyProfile">← Back to My Profile</button></div>
       <div class="card" style="padding:0;overflow:hidden;background:${pt.cardBg};color:${pt.cardText};border-color:${pt.borderColor};box-shadow:${pt.shadow};">
-        <div class="profile-cover" style="${peer.bannerImg ? '' : `background:${pt.bannerBg};`}">${peer.bannerImg ? `<img src="${peer.bannerImg}" alt="Banner" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">` : ''}</div>
+        <div class="profile-cover" style="${peer.bannerImg ? '' : `background:${pt.bannerBg};`}">${peer.bannerImg ? `<img src="${cvSafeImgUrl(peer.bannerImg)}" alt="Banner" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">` : ''}</div>
         <div style="padding:0 20px 20px;">
           <div class="flex items-center justify-between wrap gap-10">
             <div class="profile-avatar-lg" style="overflow:hidden;background:${pm.color};border-color:${pt.borderColor};">${peer.avatarImg ? `<img src="${peer.avatarImg}" alt="Avatar" style="width:100%;height:100%;object-fit:cover;display:block;">` : esc(peer.name.slice(0,2).toUpperCase())}</div>
@@ -128,7 +176,7 @@ function renderProfile() {
           <div style="font-size:13.5px;color:${pt.mutedText};margin-top:6px;">${esc(peer.univ)} · <strong style="color:${pt.cardText};">${esc(peer.major)} · L1</strong></div>
           <p style="margin:6px 0 12px;font-size:14px;color:${pt.cardText};">${esc(peer.bio)}</p>
           <div class="flex items-center gap-12 wrap">
-            ${pLocked ? `<span style="font-size:13px;color:${pt.mutedText};">🔒 Followers & Following hidden</span>` : `<span style="font-size:13px;color:${pt.cardText};"><strong id="peerFolCnt">${peer.followers + (isF ? 1 : 0)}</strong> Followers</span><span style="font-size:13px;color:${pt.cardText};"><strong id="peerFwingCnt">${peer.following}</strong> Following</span>`}
+            ${pLocked ? `<span style="font-size:13px;color:${pt.mutedText};">🔒 Followers & Following hidden</span>` : `<button type="button" class="link-btn" id="btnPeerShowFollowers" style="font-size:13px;color:${pt.cardText};"><strong id="peerFolCnt">${peer.followers + (isF ? 1 : 0)}</strong> Followers</button><button type="button" class="link-btn" id="btnPeerShowFollowing" style="font-size:13px;color:${pt.cardText};"><strong id="peerFwingCnt">${peer.following}</strong> Following</button>`}
             <span class="sticker st-amber">🔥 ${esc(peer.streak)}</span>
             <span class="sticker" style="background:${pt.badgeBg};color:${pt.badgeText};">★ ${esc(peer.badge)}</span>
           </div>
@@ -146,6 +194,10 @@ function renderProfile() {
       `}
     `;
     document.getElementById('btnBackMyProfile').addEventListener('click', () => { state.viewingPeer = null; renderProfile(); });
+    const pFolBtn = document.getElementById('btnPeerShowFollowers');
+    if (pFolBtn) pFolBtn.addEventListener('click', () => openFollowListModal(peer.name, 'followers'));
+    const pFwingBtn = document.getElementById('btnPeerShowFollowing');
+    if (pFwingBtn) pFwingBtn.addEventListener('click', () => openFollowListModal(peer.name, 'following'));
     if (typeof cvGetLiveFollowCounts === 'function') cvGetLiveFollowCounts(peer.name).then(c => { if (!c) return; const a = document.getElementById('peerFolCnt'); const b = document.getElementById('peerFwingCnt'); if (a) a.textContent = c.followers; if (b) b.textContent = c.following; });
     document.getElementById('btnPeerFollow').addEventListener('click', () => requireAuth(async () => {
       const btn = document.getElementById('btnPeerFollow');
@@ -159,7 +211,7 @@ function renderProfile() {
       else state.following.splice(i, 1);
       saveState();
       if (typeof cvToggleFollowOnline === 'function') {
-        const res = await cvToggleFollowOnline(targetName, nowFollowing);
+        const res = state.user?.isLocalTest ? { ok: true } : await cvToggleFollowOnline(targetName, nowFollowing);
         if (res && res.ok === false) {
           // revert if server refused
           if (nowFollowing) state.following = state.following.filter(x => String(x || '').trim().toLowerCase() !== targetName.toLowerCase());
@@ -197,7 +249,7 @@ function renderProfile() {
   el.innerHTML = `
     <div class="card" style="padding:0;overflow:hidden;background:${activeTheme.cardBg};color:${activeTheme.cardText};border-color:${activeTheme.borderColor};box-shadow:${activeTheme.shadow};">
       <div class="profile-cover ${p.bannerMoving && !p.bannerImg ? 'moving' : ''}" style="${p.bannerImg ? '' : `background:${activeTheme.bannerBg};`}">
-        ${p.bannerImg ? `<img src="${p.bannerImg}" alt="Profile banner" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">` : ''}
+        ${p.bannerImg ? `<img src="${cvSafeImgUrl(p.bannerImg)}" alt="Profile banner" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">` : ''}
         <div class="profile-cover-actions">
           ${!state.viewProfileAsGuest ? `
             <label class="btn btn-white btn-sm" style="cursor:pointer;">📷 Banner / GIF<input type="file" id="inpBannerFile" accept="image/*,.gif" style="display:none;"></label>
@@ -265,7 +317,7 @@ function renderProfile() {
       <button class="btn btn-accent btn-sm" id="btnReqFollowCard">${p.reqSent ? 'Follow Request Sent ✓' : 'Send Follow Request'}</button>
     </div>` : `
       <div class="pill-row mt-16 mb-12">
-        ${[['posts','Posts'],['reposts','↻ Reposts'],['saved','🔖 Saved'],['resources','Shared Resources'],['badges','Badges & Activity'],['themes','🎨 Themes']].map(([id,lb]) => `<button class="chip ${state.profileTab === id || (id === 'saved' && state.profileTab === 'collections') ? 'active' : ''}" data-ptab="${id}">${lb}</button>`).join('')}
+        ${[['posts','Posts'],['reposts','↻ Reposts'],['saved','🔖 Saved'],['resources','Shared Resources'],['badges','Badges & Activity'],['stickers','🏷 Stickers'],['themes','🎨 Themes']].map(([id,lb]) => `<button class="chip ${state.profileTab === id || (id === 'saved' && state.profileTab === 'collections') ? 'active' : ''}" data-ptab="${id}">${lb}</button>`).join('')}
       </div>
       <div class="stack">
         ${state.profileTab === 'posts' ? (myPosts.length ? myPosts.map(x => postCardHtml(x, true)).join('') : `<div class="card-flat muted">No public posts yet.</div>`) : ''}
@@ -320,6 +372,19 @@ function renderProfile() {
             <div class="theme-prog" style="margin-top:7px;"><span style="width:${b.done?100:b.progress}%;"></span></div><div class="subtle" style="font-size:10.5px;margin-top:4px;">${esc(b.current)}</div>
           </div>`).join('')}</div>
           <div class="subtle">Follower achievements use the real follower count from Supabase. They cannot be unlocked by following other accounts.</div>
+        </div>` : ''}
+        ${state.profileTab === 'stickers' ? `<div class="card stack" style="gap:12px;">
+          <div class="flex items-center justify-between wrap gap-8">
+            <div><strong style="font-size:15px;">🏷 My Custom Stickers</strong><div class="subtle" style="font-size:12px;">Upload images or GIFs here — tap them anytime in Private DMs or as reactions!</div></div>
+            <label class="btn btn-accent btn-sm" style="cursor:pointer;">+ Add Sticker<input type="file" id="profAddStickerInp" accept="image/*" hidden></label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;">
+            ${(state.customStickers || []).map((st, idx) => `<div class="card-flat" style="padding:6px;text-align:center;position:relative;">
+              <img src="${cvSafeImgUrl(st.dataUrl)}" alt="${esc(st.name || 'Sticker')}" style="width:100%;height:72px;object-fit:contain;display:block;border-radius:8px;">
+              <div class="subtle" style="font-size:10.5px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(st.name || 'Sticker')}</div>
+              <button type="button" class="icon-btn" data-del-sticker="${idx}" title="Delete sticker" style="position:absolute;top:2px;right:2px;width:20px;height:20px;font-size:11px;">×</button>
+            </div>`).join('') || '<div class="subtle" style="grid-column:1/-1;text-align:center;padding:18px;">No custom stickers yet — tap <strong>+ Add Sticker</strong> above!</div>'}
+          </div>
         </div>` : ''}
         ${state.profileTab === 'themes' ? `
           <div class="card-flat mb-8" style="background:var(--amber-soft);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
@@ -468,16 +533,40 @@ function renderProfile() {
   const rfc = document.getElementById('btnReqFollowCard'); if (rfc) rfc.addEventListener('click', reqAction);
 
   const sfol = document.getElementById('btnShowFollowers');
-  if (sfol) sfol.addEventListener('click', () => openModal(`<div class="modal-head"><h3>Followers (${followerCount})</h3><button class="icon-btn" id="clFol">×</button></div>
-    <div class="stack" style="gap:8px;">
-      ${(state.user ? [[state.user.name, state.major]] : []).map(([n,mjCode]) => `<div class="vault-row"><strong>${esc(n)}</strong><span class="sticker st-soft">${mjCode}</span></div>`).join('')}
-    </div>`));
+  if (sfol) sfol.addEventListener('click', () => openFollowListModal(p.name, 'followers'));
   const sfing = document.getElementById('btnShowFollowing');
-  if (sfing) sfing.addEventListener('click', () => openModal(`<div class="modal-head"><h3>Following (${state.following.length})</h3><button class="icon-btn" id="clFol">×</button></div>
-    <div class="stack" style="gap:8px;">
-      ${state.following.map(n => `<div class="vault-row"><strong>${esc(n)}</strong><span class="sticker st-green">Following</span></div>`).join('') || '<div class="subtle">Not following anyone yet.</div>'}
-    </div>`));
+  if (sfing) sfing.addEventListener('click', () => openFollowListModal(p.name, 'following'));
   
+  const stInp = document.getElementById('profAddStickerInp');
+  if (stInp) stInp.addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    if (!Array.isArray(state.customStickers)) state.customStickers = [];
+    const rd = new FileReader();
+    rd.onload = () => {
+      const saveSticker = url => {
+        state.customStickers.unshift({ id: 'stk' + Date.now(), name: (f.name || 'Sticker').replace(/\.[^.]+$/, '').slice(0, 18), dataUrl: url });
+        saveState(); renderProfile(); toast('Sticker added! Use it inside DMs.');
+      };
+      if (f.type === 'image/gif' || f.size < 180000) { saveSticker(rd.result); return; }
+      const im = new Image();
+      im.onload = () => {
+        const sc = Math.min(1, 180 / Math.max(im.width, im.height));
+        const cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(im.width * sc));
+        cv.height = Math.max(1, Math.round(im.height * sc));
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+        saveSticker(cv.toDataURL('image/webp', 0.86));
+      };
+      im.onerror = () => saveSticker(rd.result);
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+  el.querySelectorAll('[data-del-sticker]').forEach(b => b.addEventListener('click', () => {
+    const idx = Number(b.dataset.delSticker);
+    if (Array.isArray(state.customStickers)) state.customStickers.splice(idx, 1);
+    saveState(); renderProfile(); toast('Sticker removed', 'info');
+  }));
   el.querySelectorAll('[data-ptab]').forEach(b => b.addEventListener('click', () => { state.profileTab = b.dataset.ptab; saveState(); renderProfile(); }));
   const exPr = document.getElementById('btnExitThemePrev');
   if (exPr) exPr.addEventListener('click', () => { _previewThemeId = null; applyTheme(); renderProfile(); toast('Exited theme preview'); });
@@ -499,4 +588,93 @@ function renderProfile() {
     toast(`Previewing ${th ? th.name : 'theme'} (complete task to keep it!)`);
   }));
   bindCommon(el);
+}
+
+
+async function openFollowListModal(ownerName, kind) {
+  const title = kind === 'followers' ? 'Followers' : 'Following';
+  const myName = String(state.user?.name || '').trim().toLowerCase();
+  const isFolFn = nm => state.following.some(x => String(x || '').trim().toLowerCase() === String(nm || '').trim().toLowerCase());
+  const renderRows = (names) => {
+    if (!names.length) return `<div class="subtle" style="padding:18px;text-align:center;">No ${title.toLowerCase()} yet.</div>`;
+    return names.map(n => {
+      const peerObj = (typeof PEER_PROFILES === 'object' && PEER_PROFILES[n]) ? PEER_PROFILES[n] : null;
+      const mjCode = peerObj?.major || 'ST';
+      const mjColor = (typeof mj === 'function' && mj(mjCode)?.color) ? mj(mjCode).color : '#2563EB';
+      const isMe = myName && n.trim().toLowerCase() === myName;
+      const isF = isFolFn(n);
+      const btnLbl = isF ? 'Following' : (kind === 'followers' ? 'Follow Back' : '+ Follow');
+      return `<div class="vault-row" style="gap:10px;align-items:center;">
+        <button type="button" class="flex items-center gap-10" data-open-fol-prof="${esc(n)}" data-open-fol-maj="${esc(mjCode)}" style="flex:1;min-width:0;background:none;border:0;padding:0;text-align:left;cursor:pointer;color:inherit;">
+          <span class="avatar" style="width:36px;height:36px;font-size:12px;flex-shrink:0;background:${mjColor};">${esc(n.slice(0,2).toUpperCase())}</span>
+          <div style="min-width:0;">
+            <strong style="display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n)}</strong>
+            <span class="subtle" style="font-size:11.5px;">${esc(mjCode)} · Tap to view profile</span>
+          </div>
+        </button>
+        ${isMe ? '<span class="sticker st-soft">You</span>' : `<button type="button" class="btn ${isF ? 'btn-dark' : 'btn-accent'} btn-sm" data-modal-follow="${esc(n)}">${btnLbl}</button>`}
+      </div>`;
+    }).join('');
+  };
+
+  openModal(`<div class="modal-head"><h3>${esc(ownerName)} · ${title}</h3><button class="icon-btn" id="clFol">×</button></div>
+    <div id="folListBody" class="stack" style="gap:8px;max-height:380px;overflow-y:auto;"><div class="subtle" style="padding:18px;text-align:center;">Loading ${title.toLowerCase()}...</div></div>`);
+  const cl = document.getElementById('clFol');
+  if (cl) cl.addEventListener('click', closeModal);
+
+  let names = [];
+  if (typeof cvGetFollowListOnline === 'function') {
+    names = await cvGetFollowListOnline(ownerName, kind);
+  }
+  if (!names.length && kind === 'following' && myName && ownerName.trim().toLowerCase() === myName) {
+    names = [...state.following];
+  }
+
+  const body = document.getElementById('folListBody');
+  if (!body) return;
+  body.innerHTML = renderRows(names);
+
+  const wire = () => {
+    body.querySelectorAll('[data-open-fol-prof]').forEach(el => {
+      el.addEventListener('click', () => {
+        const nm = el.dataset.openFolProf;
+        const mjCode = el.dataset.openFolMaj || 'ST';
+        closeModal();
+        if (nm.trim().toLowerCase() === myName) {
+          state.viewingPeer = null;
+          nav('profile');
+        } else {
+          openPeerProfile(nm, mjCode);
+        }
+      });
+    });
+    body.querySelectorAll('[data-modal-follow]').forEach(btn => {
+      btn.addEventListener('click', () => requireAuth(async () => {
+        const tgt = String(btn.dataset.modalFollow || '').trim();
+        const idx = state.following.findIndex(x => String(x || '').trim().toLowerCase() === tgt.toLowerCase());
+        const nowF = idx < 0;
+        if (nowF) state.following.push(tgt); else state.following.splice(idx, 1);
+        saveState();
+        btn.disabled = true;
+        btn.textContent = nowF ? 'Following...' : 'Removing...';
+        if (typeof cvToggleFollowOnline === 'function') {
+          const res = state.user?.isLocalTest ? { ok: true } : await cvToggleFollowOnline(tgt, nowF);
+          if (res && res.ok === false) {
+            if (nowF) state.following = state.following.filter(x => String(x || '').trim().toLowerCase() !== tgt.toLowerCase());
+            else state.following.push(tgt);
+            saveState();
+            toast('Follow failed: ' + (res.error || 'Try again'));
+          } else {
+            toast(nowF ? `Following ${tgt}!` : `Unfollowed ${tgt}`);
+          }
+        }
+        const stillF = isFolFn(tgt);
+        btn.disabled = false;
+        btn.className = `btn ${stillF ? 'btn-dark' : 'btn-accent'} btn-sm`;
+        btn.textContent = stillF ? 'Following' : (kind === 'followers' ? 'Follow Back' : '+ Follow');
+        renderProfile();
+      }));
+    });
+  };
+  wire();
 }

@@ -23,20 +23,22 @@ function postCardHtml(p, compact = false) {
       </div>
       <div class="flex items-center gap-6">
         ${p.anon ? '<span class="sticker st-soft">? Anonymous</span>' : (isMine ? `<button class="btn btn-surface btn-sm" data-edit-post="${p.id}">✎ Edit</button><button class="btn btn-surface btn-sm" data-del-post="${p.id}">Delete</button>` : (!compact ? `<button class="btn btn-sm ${isF ? 'btn-dark' : 'btn-surface'}" data-follow="${esc(p.author)}">${isF ? 'Following' : 'Follow'}</button>` : ''))}
+        <button type="button" class="icon-btn cv-post-more-btn" style="width:28px;height:28px;font-size:15px;" data-post-sheet="${p.id}" aria-label="Post options" title="More options">⋯</button>
         ${(state.user?.role === 'founder' || state.user?.role === 'admin') ? `<button type="button" class="icon-btn" style="width:28px;height:28px;font-size:15px;" data-mod-post="${p.id}" title="Moderation Menu">⋮</button>` : ''}
       </div>
     </div>
     <p class="post-body">${esc(p.text)}</p>
     ${p.tags && p.tags.length ? `<div class="flex gap-6 wrap" style="margin-top:-2px;">${p.tags.map(t => `<span class="subtle" style="color:var(--accent);font-weight:800;">#${esc(t.replace(/^#/,''))}</span>`).join('')}</div>` : ''}
-    ${!compact && p.photoImg ? `<img class="post-media-img" src="${p.photoImg}" alt="Post attachment">` : ''}
+    ${!compact && p.photoImg ? `<img class="post-media-img" src="${cvSafeImgUrl(p.photoImg)}" alt="Post attachment">` : ''}
+    ${p.voiceData ? `<div class="card-flat flex items-center gap-10" style="padding:10px 12px;background:var(--soft);margin-top:6px;"><span class="sticker st-blue" style="font-size:10.5px;">🎤 ${esc(p.voiceDur || 'Voice')}</span><audio controls src="${cvSafeMediaUrl(p.voiceData)}" style="flex:1;height:34px;min-width:140px;"></audio></div>` : ''}
     ${!compact && p.pdfName ? `<div class="post-pdf-pill"><div class="flex items-center gap-8"><span class="dm-pdf-ico">PDF</span><strong style="font-size:13px;">${esc(p.pdfName)}</strong></div><span class="sticker st-soft">Save-only</span></div>` : ''}
     ${!compact && p.photoCaption ? `<div class="post-photo"><span class="sticker st-amber" style="width:fit-content;margin-bottom:4px;">Study Photo</span><strong>${esc(p.photoCaption)}</strong></div>` : ''}
     ${p.poll ? `<div class="stack" style="gap:7px;">${p.poll.map(o => { const pct = totVotes ? Math.round((o.votes/totVotes)*100) : 0; return `<button class="poll-opt ${p.pickedPoll === o.id ? 'picked' : ''}" data-vp="${p.id}" data-vo="${o.id}"><div class="poll-fill" style="width:${pct}%"></div><span>${esc(o.label)}</span><span>${pct}%</span></button>`; }).join('')}<div class="subtle">${totVotes} votes · Live Poll</div></div>` : ''}
     <div class="post-actions">
-      ${Object.entries(p.reactions || { '❤️': 0, '🔥': 0, '💡': 0 }).map(([em, ct]) => `<button class="act-pill ${p.myReaction === em ? 'liked' : ''}" data-react="${p.id}" data-em="${em}">${em}${p.hideLikes && em === '❤️' ? '' : ' ' + ct}</button>`).join('')}
-      <button class="act-pill" data-open-cm="${p.id}">💬 ${p.comments.length}</button>
-      <button class="act-pill ${p.reposted ? 'saved' : ''}" data-repost="${p.id}">↻ ${p.reposts || 0}</button>
-      <button class="act-pill ${saved ? 'saved' : ''}" data-save-post="${p.id}">🔖</button>
+      ${Object.entries(p.reactions || { '❤️': 0, '🔥': 0, '💡': 0 }).map(([em, ct]) => `<button type="button" class="act-pill ${p.myReaction === em ? 'liked' : ''}" data-react="${p.id}" data-em="${em}"><span class="cv-act-ico">${em}</span>${p.hideLikes && em === '❤️' ? '' : ` <span class="cv-cnt-wrap"><span class="cv-cnt-num" data-cnt>${ct}</span></span>`}</button>`).join('')}
+      <button type="button" class="act-pill" data-open-cm="${p.id}"><span class="cv-act-ico">💬</span> <span class="cv-cnt-num">${p.comments.length}</span></button>
+      <button type="button" class="act-pill ${p.reposted ? 'saved' : ''}" data-repost="${p.id}"><span class="cv-act-ico">↻</span> <span class="cv-cnt-wrap"><span class="cv-cnt-num" data-cnt>${p.reposts || 0}</span></span></button>
+      <button type="button" class="act-pill ${saved ? 'saved' : ''}" data-save-post="${p.id}"><span class="cv-act-ico">🔖</span></button>
       <button class="act-pill" data-report="post:${p.id}" title="Report">⚑</button>
       ${(p.anon || p.dmsOff) ? `<span class="subtle" style="margin-inline-start:auto;font-weight:700;">DMs off</span>` : `<button class="act-pill" style="margin-inline-start:auto;" data-dm-name="${esc(p.author)}" data-dm-maj="${esc(p.major)}">✉ DM</button>`}
     </div>
@@ -219,7 +221,15 @@ function _cvUpdateAlgiersTop3Timer() {
   const hh = String(Math.floor(rem / 3600000)).padStart(2, '0');
   const mm = String(Math.floor((rem % 3600000) / 60000)).padStart(2, '0');
   const ss = String(Math.floor((rem % 60000) / 1000)).padStart(2, '0');
-  el.textContent = `Next Top 3 (DZ) · ${hh}:${mm}:${ss}`;
+  const str = `${hh}:${mm}:${ss}`;
+  if (el.dataset.lastStr === str) return;
+  const prev = el.dataset.lastStr || '';
+  el.dataset.lastStr = str;
+  el.innerHTML = `<span style="margin-right:4px;">Next Top 3 (DZ)</span>` + [...str].map((ch, idx) => {
+    if (ch === ':') return `<span class="cv-roll-sep">:</span>`;
+    const changed = prev[idx] !== ch;
+    return `<span class="cv-roll-box"><span class="cv-roll-num ${changed ? 'slide' : ''}">${ch}</span></span>`;
+  }).join('');
 }
 if (!window._cvTop3Ticker) {
   window._cvTop3Ticker = setInterval(_cvUpdateAlgiersTop3Timer, 1000);

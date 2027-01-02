@@ -15,6 +15,12 @@ function getThemeProgress(tid) {
   if (tid === 'royal') return { done: fols >= 250, pct: Math.min(100, Math.round(fols / 250 * 100)), text: `${fols} / 250 followers` };
   if (tid === 'cyber') return { done: fols >= 500, pct: Math.min(100, Math.round(fols / 500 * 100)), text: `${fols} / 500 followers` };
   if (tid === 'inferno') return { done: fols >= 1000, pct: Math.min(100, Math.round(fols / 1000 * 100)), text: `${fols} / 1,000 followers` };
+  if (tid === 'y2k') return { done: mins >= 15, pct: Math.min(100, Math.round((mins / 15) * 100)), text: `${mins} / 15 min on site` };
+  if (tid === 'signal') return { done: mins >= 20, pct: Math.min(100, Math.round((mins / 20) * 100)), text: `${mins} / 20 min on site` };
+  if (tid === 'aero') return { done: mins >= 45, pct: Math.min(100, Math.round((mins / 45) * 100)), text: `${mins} / 45 min on site` };
+  if (tid === 'frontier') return { done: refs >= 3, pct: Math.min(100, Math.round((refs / 3) * 100)), text: `${refs} / 3 invites` };
+  if (tid === 'softcyber') return { done: mins >= 90, pct: Math.min(100, Math.round((mins / 90) * 100)), text: `${mins} / 90 min on site` };
+  if (tid === 'nostalgia') return { done: fols >= 25, pct: Math.min(100, Math.round((fols / 25) * 100)), text: `${fols} / 25 followers` };
   return { done: false, pct: 0, text: '0 / 1' };
 }
 function applyTheme() {
@@ -22,6 +28,8 @@ function applyTheme() {
   document.documentElement.lang = state.lang;
   document.documentElement.dir = state.lang === 'ar' ? 'rtl' : 'ltr';
   if (state.theme !== 'dark' && state.theme !== 'light') state.theme = 'light';
+  const _prevTh = document.documentElement.getAttribute('data-theme');
+  if (_prevTh && _prevTh !== state.theme && typeof cvSmoothThemeSwitch === 'function') cvSmoothThemeSwitch();
   document.documentElement.setAttribute('data-theme', state.theme);
   document.documentElement.style.colorScheme = state.theme;
   const themeBtn = document.getElementById('btnTheme');
@@ -39,7 +47,28 @@ function applyTheme() {
   }
   const activeId = _previewThemeId || state.profile?.theme || 'classic';
   const root = document.documentElement.style;
-  if (activeId === 'hollow') {
+  document.documentElement.setAttribute('data-profile-theme', activeId);
+  if (activeId === 'y2k') {
+    root.setProperty('--accent', '#2563EB');
+    root.setProperty('--accent-soft', state.theme === 'dark' ? '#1E3A8A66' : '#DBEAFE');
+    root.setProperty('--bg', state.theme === 'dark' ? '#0B1120' : '#E8EEFF');
+    root.setProperty('--surface', state.theme === 'dark' ? '#111827' : '#FFFFFF');
+  } else if (activeId === 'signal') {
+    root.setProperty('--accent', '#2E531A'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#1E3A1066' : '#ECF4DF');
+    root.setProperty('--bg', state.theme === 'dark' ? '#12180E' : '#F3F5EA'); root.setProperty('--surface', state.theme === 'dark' ? '#1B2314' : '#FAFBF4');
+  } else if (activeId === 'aero') {
+    root.setProperty('--accent', '#0284C7'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#0C4A6E66' : '#E0F2FE');
+    root.setProperty('--bg', state.theme === 'dark' ? '#081826' : '#DCEFFB'); root.setProperty('--surface', state.theme === 'dark' ? '#0E2438' : '#F8FCFF');
+  } else if (activeId === 'frontier') {
+    root.setProperty('--accent', '#1E4E79'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#0F3D5E66' : '#E1EDF6');
+    root.setProperty('--bg', state.theme === 'dark' ? '#0B1622' : '#EBF3F9'); root.setProperty('--surface', state.theme === 'dark' ? '#132334' : '#FFFFFF');
+  } else if (activeId === 'softcyber') {
+    root.setProperty('--accent', '#38BDF8'); root.setProperty('--accent-soft', '#1E293B');
+    root.setProperty('--bg', '#0C1020'); root.setProperty('--surface', '#141B30');
+  } else if (activeId === 'nostalgia') {
+    root.setProperty('--accent', '#7C2D12'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#43140766' : '#F3E3C3');
+    root.setProperty('--bg', state.theme === 'dark' ? '#1C1410' : '#F5ECD7'); root.setProperty('--surface', state.theme === 'dark' ? '#2A1F19' : '#FFF9EC');
+  } else if (activeId === 'hollow') {
     root.setProperty('--accent', '#3B82F6'); root.setProperty('--accent-soft', state.theme === 'dark' ? '#1E3A8A55' : '#DBEAFE');
     root.setProperty('--bg', state.theme === 'dark' ? '#020617' : '#EFF6FF'); root.setProperty('--surface', state.theme === 'dark' ? '#0F172A' : '#FFFFFF');
   } else if (activeId === 'anime') {

@@ -28,6 +28,7 @@ document.addEventListener('click', e => {
   _previewThemeId = null;
   state.theme = state.theme === 'dark' ? 'light' : 'dark';
   saveState();
+  if (typeof cvSmoothThemeSwitch === 'function') cvSmoothThemeSwitch();
   applyTheme();
   toast(state.theme === 'dark' ? '☾ Dark mode' : '☀ Light mode');
 });
@@ -367,7 +368,7 @@ async function cvLoadDms() {
 
 
 async function cvSyncPostReactions(p) {
-  if (!sb || !p?.id) return;
+  if (!sb || !p?.id || state.user?.isLocalTest || String(p.id).startsWith('test-')) return;
   try {
     const { error } = await sb.from('cv_posts').update({
       reactions: p.reactions || { '❤️': 0, '🔥': 0, '💡': 0 },
@@ -417,31 +418,58 @@ async function cvLoadComments() {
 }
 
 async function cvToggleFollowOnline(targetName, isNowFollowing) {
-  if (!sb || !state.user?.id || !targetName) return { ok: true };
+  if (!sb || !state.user?.id || state.user?.isLocalTest || !targetName) return { ok: true };
   try {
     const me = String(state.user.name || '').trim();
     const tgt = String(targetName || '').trim();
     if (!me || !tgt) return { ok: false, error: 'Missing account name' };
+    if (me.toLowerCase() === tgt.toLowerCase()) return { ok: false, error: 'You cannot follow yourself' };
     if (isNowFollowing) {
       let { error } = await sb.from('cv_follows').upsert(
         { follower_name: me, target_name: tgt, follower_id: state.user.id },
         { onConflict: 'follower_name,target_name' }
       );
       if (error && /column .*follower_id|on conflict|unique/i.test(error.message || '')) {
-        const ins = await sb.from('cv_follows').insert({ follower_name: me, target_name: tgt });
+        let ins = await sb.from('cv_follows').insert({ follower_name: me, target_name: tgt, follower_id: state.user.id });
+        if (ins.error && /column .*follower_id/i.test(ins.error.message || '')) {
+          ins = await sb.from('cv_follows').insert({ follower_name: me, target_name: tgt });
+        }
         error = ins.error && !/duplicate|23505/i.test(ins.error.message || '') ? ins.error : null;
       }
-      if (error) { console.warn('cvToggleFollowOnline follow error:', error); return { ok: false, error: error.message }; }
+      if (error && !/duplicate|23505/i.test(error.message || '')) {
+        console.warn('cvToggleFollowOnline follow error:', error);
+        return { ok: false, error: error.message };
+      }
       sb.from('cv_notifications').insert({
         id: 'nf' + Date.now(), target_name: tgt, type: 'follow',
         text: `🎉 ${me} started following you!`
       }).then(() => {}).catch(() => {});
     } else {
-      const { error } = await sb.from('cv_follows').delete().eq('follower_name', me).eq('target_name', tgt);
+      const { error } = await sb.from('cv_follows').delete().ilike('follower_name', me).ilike('target_name', tgt);
       if (error) { console.warn('cvToggleFollowOnline unfollow error:', error); return { ok: false, error: error.message }; }
     }
     return { ok: true };
   } catch (e) { console.warn('cvToggleFollowOnline:', e); return { ok: false, error: e.message || 'Network error' }; }
+}
+
+async function cvGetFollowListOnline(displayName, kind) {
+  if (!sb || !displayName) return [];
+  try {
+    const col = kind === 'followers' ? 'target_name' : 'follower_name';
+    const ret = kind === 'followers' ? 'follower_name' : 'target_name';
+    const { data, error } = await sb.from('cv_follows').select(ret).ilike(col, String(displayName).trim()).limit(200);
+    if (error || !Array.isArray(data)) return [];
+    const seen = new Set();
+    return data.map(r => String(r[ret] || '').trim()).filter(n => {
+      if (!n) return false;
+      const k = n.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  } catch (e) {
+    return [];
+  }
 }
 
 
@@ -449,8 +477,8 @@ async function cvGetLiveFollowCounts(displayName) {
   if (!sb || !displayName) return null;
   try {
     const [{ count: followers }, { count: following }] = await Promise.all([
-      sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('target_name', displayName),
-      sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('follower_name', displayName)
+      sb.from('cv_follows').select('*', { count: 'exact', head: true }).ilike('target_name', String(displayName).trim()),
+      sb.from('cv_follows').select('*', { count: 'exact', head: true }).ilike('follower_name', String(displayName).trim())
     ]);
     return { followers: Number(followers || 0), following: Number(following || 0) };
   } catch (e) { return null; }
@@ -459,11 +487,12 @@ async function cvGetLiveFollowCounts(displayName) {
 async function cvLoadFollows() {
   if (!sb || !state.user?.name) return;
   try {
-    const { data: myFol } = await sb.from('cv_follows').select('target_name').eq('follower_name', state.user.name);
+    const meNm = String(state.user.name).trim();
+    const { data: myFol } = await sb.from('cv_follows').select('target_name').ilike('follower_name', meNm);
     if (Array.isArray(myFol)) state.following = myFol.map(r => r.target_name);
-    const { count } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('target_name', state.user.name);
+    const { count } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).ilike('target_name', meNm);
     if (typeof count === 'number') state.profile.followersCount = count;
-    const { count: fwing } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).eq('follower_name', state.user.name);
+    const { count: fwing } = await sb.from('cv_follows').select('*', { count: 'exact', head: true }).ilike('follower_name', meNm);
     if (typeof fwing === 'number') state.profile.followingCount = fwing;
     saveState();
   } catch (e) {}
@@ -705,7 +734,7 @@ async function cvSignOut() {
 
 setInterval(() => { state.minutesSpent = (Number(state.minutesSpent) || 0) + 1; saveState(); cvRefreshFollowerCount(); }, 60000);
 async function cvSmartRefresh() {
-  if (document.hidden || !sb) return;
+  if (document.hidden || !sb || state.user?.isLocalTest) return;
   try {
     if (state.view === 'feed' || state.view === 'home') {
       await Promise.all([cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings()]);
@@ -724,6 +753,14 @@ renderAll();
 (async () => {
   if (sb) {
     try {
+      if (typeof cvSkeletonHtml === 'function' && !state.user?.isLocalTest && (!state.posts || state.posts.length === 0)) {
+        const fv = document.getElementById('view-feed');
+        if (fv && state.view === 'feed') fv.innerHTML = `<div class="sec-head"><h2>Campus Feed</h2></div><div class="stack">${cvSkeletonHtml('feed', 3)}</div>`;
+        const nv = document.getElementById('view-notifications');
+        if (nv && state.view === 'notifications') nv.innerHTML = `<div class="sec-head"><h2>Notifications</h2></div><div class="stack">${cvSkeletonHtml('notifications', 4)}</div>`;
+        const mv = document.getElementById('view-messages');
+        if (mv && state.view === 'messages') mv.innerHTML = `<div class="card stack">${cvSkeletonHtml('messages', 4)}</div>`;
+      }
       await Promise.all([cvLoadPublicProfiles(), cvLoadPosts(), cvLoadStories(), cvLoadSiteSettings(), cvLoadQa(), cvLoadResources()]);
       cvSubscribeRealtimeFeed();
       await cvLoadComments();
@@ -732,6 +769,8 @@ renderAll();
         await cvSyncProfile(data.session.user);
         await Promise.all([cvLoadDms(), cvLoadFollows(), cvLoadNotifications(), cvLoadStudyRooms(), cvLoadTickets()]);
         cvSubscribeRealtimeDms();
+        renderAll();
+      } else if (state.user?.isLocalTest) {
         renderAll();
       } else {
         state.user = null; saveState();

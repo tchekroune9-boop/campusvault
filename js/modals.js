@@ -2,11 +2,22 @@
 /* CampusVault: modals.js */
 let _modalLocked = false;
 function openModal(html, locked = false) { _modalLocked = !!locked; document.getElementById('modalContent').innerHTML = html; document.getElementById('modalBackdrop').classList.add('open'); }
-function closeModal() { _modalLocked = false; document.getElementById('modalBackdrop').classList.remove('open'); }
+function closeModal() {
+  _modalLocked = false;
+  const mb = document.getElementById('modalBackdrop');
+  if (!mb || !mb.classList.contains('open')) return;
+  mb.classList.add('is-closing');
+  setTimeout(() => { mb.classList.remove('open', 'is-closing'); }, 180);
+}
 document.getElementById('modalBackdrop').addEventListener('click', e => { if (e.target.id === 'modalBackdrop' && !_modalLocked) closeModal(); });
 document.getElementById('modalContent').addEventListener('click', e => { if (e.target.id === 'clFol') closeModal(); });
 function openDrawer(html) { document.getElementById('drawerContent').innerHTML = html; document.getElementById('drawerBackdrop').classList.add('open'); }
-function closeDrawer() { document.getElementById('drawerBackdrop').classList.remove('open'); }
+function closeDrawer() {
+  const db = document.getElementById('drawerBackdrop');
+  if (!db || !db.classList.contains('open')) return;
+  db.classList.add('is-closing');
+  setTimeout(() => { db.classList.remove('open', 'is-closing'); }, 180);
+}
 document.getElementById('drawerBackdrop').addEventListener('click', e => { if (e.target.id === 'drawerBackdrop') closeDrawer(); });
 
 function openFounderCommandPrompt() {

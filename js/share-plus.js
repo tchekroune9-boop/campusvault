@@ -262,10 +262,31 @@
     view.insertBefore(bar, view.firstChild);
     bar.querySelectorAll('[data-cvp]').forEach(function (b) {
       b.addEventListener('click', function () {
+        var preset = PRESETS[+b.getAttribute('data-cvp')];
+        if (!preset) return;
         bar.querySelectorAll('[data-cvp]').forEach(function (x) { x.classList.toggle('active', x === b); });
-        LS.set('cvshare_preset', PRESETS[+b.getAttribute('data-cvp')]);
+        LS.set('cvshare_preset', preset);
+        // Actually update the real study timer!
+        if (typeof timer !== 'undefined') {
+          if (timer.id) { clearInterval(timer.id); timer.id = null; }
+          timer.running = false;
+          timer.mode = 'focus';
+          timer.total = preset.f * 60;
+          timer.left = preset.f * 60;
+          window.__cvBreakMins = preset.b;
+          var big = document.getElementById('timerBig');
+          if (big && typeof fmtTime === 'function') big.textContent = fmtTime(timer.left);
+          var mini = document.getElementById('miniTimerTxt');
+          if (mini && typeof fmtTime === 'function') mini.textContent = fmtTime(timer.left);
+          var sbBtn = document.getElementById('tStart');
+          if (sbBtn) sbBtn.textContent = 'Start';
+          var fChip = document.querySelector('[data-tm="focus"]');
+          if (fChip) { fChip.textContent = 'Focus ' + preset.f + 'm'; fChip.classList.add('active'); }
+          var bChip = document.querySelector('[data-tm="break"]');
+          if (bChip) { bChip.textContent = 'Break ' + preset.b + 'm'; bChip.classList.remove('active'); }
+        }
         questDone('focus');
-        toastMsg('Preset selected — press Start Focus when ready ⏱');
+        toastMsg('Timer set to ' + preset.f + '/' + preset.b + ' min — press Start! ⏱');
       });
     });
   }

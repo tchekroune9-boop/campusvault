@@ -297,6 +297,7 @@ function renderSettings() {
         ` : state.settingsTab === 'privacy' ? `
           <button class="switch-row" id="togPriv"><div><strong>Private Account</strong><div class="subtle">Require follow approval to view protected profile content.</div></div><span class="switch ${p.isPrivate ? 'on' : ''}"></span></button>
           <button class="switch-row" id="togOnl"><div><strong>Show Online Status</strong><div class="subtle">Let contacts see when you’re active in Messages.</div></div><span class="switch ${p.showOnline ? 'on' : ''}"></span></button>
+          <button class="switch-row" id="togDnd"><div><strong>🔕 Do Not Disturb (DND)</strong><div class="subtle">Mute message &amp; notification popups. Also turns on automatically inside Study Space.</div></div><span class="switch ${state.dndMode ? 'on' : ''}"></span></button>
           <div><label class="field-label">Who can message me</label><select class="select" id="selAllowMsg"><option value="everyone" ${p.allowMsgs==='everyone'?'selected':''}>Everyone</option><option value="followers" ${p.allowMsgs==='followers'?'selected':''}>Followers only</option><option value="nobody" ${p.allowMsgs==='nobody'?'selected':''}>Nobody</option></select></div>
           <div><strong style="font-size:13.5px;">Blocked Accounts</strong><div class="stack mt-8">${p.blocked.length ? p.blocked.map((b,i) => `<div class="trend-row"><span>${esc(b)}</span><button class="link-btn" data-unblock="${i}">Unblock</button></div>`).join('') : '<div class="subtle">No blocked accounts.</div>'}</div></div>
         ` : (state.settingsTab === 'admin' && (state.user?.role === 'admin' || state.user?.role === 'founder')) ? `
@@ -350,19 +351,52 @@ function renderSettings() {
             <div class="stack" style="gap:4px;max-height:150px;overflow-y:auto;">${(state.auditLog||[]).map(l => `<div class="subtle"><strong>[${esc(l.time)}]</strong> ${esc(l.actor)}: ${esc(l.action)}</div>`).join('')}</div>
           </div>
         ` : `
-          <strong>Community Guidelines</strong><p class="muted" style="margin:0;font-size:13.5px;">Respect fellow students, credit original note authors, never share leaked live exams, and keep debates constructive.</p>
-          <strong>Anonymity & Moderation</strong><p class="muted" style="margin:0;font-size:13.5px;">Anonymous posts strip author identity from public views. Moderators cannot casually unmask authors. Every moderation decision can be appealed.</p>
-          <strong>Privacy Policy & Terms</strong><p class="muted" style="margin:0;font-size:13.5px;">Private accounts and blocked users are enforced at the database permission layer (RLS).</p>
+          <div class="flex items-center justify-between wrap gap-8">
+            <div>
+              <strong style="font-size:16px;">📜 CampusVault Terms of Service &amp; Privacy</strong>
+              <div class="subtle" style="font-size:12px;">Last updated: January 2027 · Please read before using CampusVault</div>
+            </div>
+            <span class="sticker ${state.tosAcceptedAt ? 'st-green' : 'st-amber'}">${state.tosAcceptedAt ? '✓ Accepted' : 'Review Required'}</span>
+          </div>
+          <div class="card-flat" style="max-height:360px;overflow-y:auto;padding:14px 16px;background:var(--soft);font-size:13px;line-height:1.6;">
+            <p style="margin:0 0 10px;"><strong>1. Acceptance of Terms</strong><br>By creating an account, browsing, posting, messaging, or uploading files on CampusVault, you agree to follow these Terms of Service and Community Rules. If you do not agree, please stop using the platform.</p>
+            <p style="margin:0 0 10px;"><strong>2. Free Student-to-Student Mission</strong><br>CampusVault is built by students, for students, to make studying organized and engaging for free. Optional sponsorships or donations only help maintain hosting and build new study tools.</p>
+            <p style="margin:0 0 10px;"><strong>3. Account &amp; Eligibility</strong><br>You must provide accurate information (including a valid birth date, age 15–100) and keep your password secure. You are responsible for all activity carried out through your account.</p>
+            <p style="margin:0 0 10px;"><strong>4. Community Conduct &amp; Language Rules</strong><br>Treat classmates respectfully. Harassment, hate speech, threats, spam, scams, impersonation, and offensive Algerian Darija or other profanity are strictly prohibited in posts, comments, and Direct Messages.</p>
+            <p style="margin:0 0 10px;"><strong>5. Anonymous Posts &amp; Abuse Reporting</strong><br>Anonymous posts hide your name from public view. However, to keep students safe, if an anonymous post is reported for harassment, abuse, threats, or illegal content, its author identity may be visible internally to authorized administrators for moderation review.</p>
+            <p style="margin:0 0 10px;"><strong>6. Private Messages &amp; Encryption</strong><br>Direct Messages are stored encrypted at rest (<code>[CV_ENC]</code>). Because CampusVault must handle safety reports, harassment, and legal obligations, it is not zero-access encryption — authorized admins may review reported messages when required for safety or moderation.</p>
+            <p style="margin:0 0 10px;"><strong>7. PDF &amp; File Uploads (24h Safety Review)</strong><br>Only upload legitimate study materials (notes, TDs, TPs, summaries, past exams). Never upload leaked live exams, malware, or files containing active scripts. Uploaded PDFs undergo basic automated safety checks and may wait up to 24 hours for manual admin approval before being trusted.</p>
+            <p style="margin:0 0 10px;"><strong>8. Strikes, Suspensions &amp; Appeals</strong><br>Attempting to upload malicious files, bypassing filters, or repeatedly breaking these rules results in account strikes (3 strikes = suspension/ban). You may appeal any moderation decision through <strong>Support &amp; Tickets</strong>.</p>
+            <p style="margin:0 0 10px;"><strong>9. Privacy, Permissions &amp; Blocked Users</strong><br>Private account settings and blocked user lists are designed to protect your experience. You can adjust privacy, online status, and Do Not Disturb (DND) mode anytime in <strong>Settings → Privacy &amp; Blocked</strong>.</p>
+            <p style="margin:0 0 10px;"><strong>10. Content Ownership &amp; Liability</strong><br>You keep ownership of original notes you create, and grant CampusVault permission to display them inside the platform for other students to read and study. CampusVault is provided &ldquo;as is&rdquo; without warranties of uninterrupted availability.</p>
+            <p style="margin:0;"><strong>11. Updates &amp; Contact</strong><br>We may update these terms as CampusVault grows. Questions, privacy requests, or appeals can be submitted anytime via <strong>Support &amp; Tickets</strong>.</p>
+          </div>
+          <div class="flex items-center justify-between wrap gap-10">
+            <label class="flex items-center gap-8" style="font-size:12.5px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="tosAgreeChk" ${state.tosAcceptedAt ? 'checked' : ''}>
+              <span>I have read and agree to the Terms of Service &amp; Privacy Policy</span>
+            </label>
+            <button type="button" class="btn btn-accent btn-sm" id="tosAcceptBtn">${state.tosAcceptedAt ? 'Saved ✓' : 'Accept Terms'}</button>
+          </div>
         `}
       </div>
     </div>
   `;
+  const tosBtn = document.getElementById('tosAcceptBtn');
+  if (tosBtn) tosBtn.addEventListener('click', () => {
+    const chk = document.getElementById('tosAgreeChk');
+    if (chk && !chk.checked) { toast('Please tick the checkbox to agree to the Terms of Service.', 'warning'); return; }
+    state.tosAcceptedAt = new Date().toISOString();
+    saveState(); renderSettings();
+    toast('Terms of Service accepted ✓', 'success');
+  });
   el.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => { state.settingsTab = b.dataset.stab; renderSettings(); }));
   const sv = document.getElementById('saveSetBtn'); if (sv) sv.addEventListener('click', () => { p.name = document.getElementById('setName').value.trim(); p.univ = document.getElementById('setUniv').value.trim(); p.bio = document.getElementById('setBio').value.trim(); const sm = document.getElementById('setMajor')?.value; if (sm) { state.major = sm; state.majorChosen = true; } else { state.majorChosen = false; } saveState(); renderAll(); toast('Profile & major saved'); });
   const svid = document.getElementById('btnSetVerifyId'); if (svid) svid.addEventListener('click', openVerifyIdModal);
   const rp = document.getElementById('btnResetPw'); if (rp) rp.addEventListener('click', () => toast('Password reset link sends via Supabase Auth in production'));
   const sa = document.getElementById('btnSetAuth'); if (sa) sa.addEventListener('click', () => { if (state.user) { cvSignOut(); } else { openAuthModal(); } });
   const tp = document.getElementById('togPriv'); if (tp) tp.addEventListener('click', () => { p.isPrivate = !p.isPrivate; saveState(); renderSettings(); toast(p.isPrivate ? 'Account is now Private' : 'Account is now Public'); });
+  const tdnd = document.getElementById('togDnd'); if (tdnd) tdnd.addEventListener('click', () => { state.dndMode = !state.dndMode; saveState(); renderSettings(); toast(state.dndMode ? 'Do Not Disturb ON' : 'Do Not Disturb OFF', 'info'); });
   const to = document.getElementById('togOnl'); if (to) to.addEventListener('click', () => { p.showOnline = !p.showOnline; saveState(); renderSettings(); });
   const sm = document.getElementById('selAllowMsg'); if (sm) sm.addEventListener('change', () => { p.allowMsgs = sm.value; saveState(); toast('Messaging privacy updated'); });
   el.querySelectorAll('[data-unblock]').forEach(b => b.addEventListener('click', () => { p.blocked.splice(Number(b.dataset.unblock), 1); saveState(); renderSettings(); toast('Account unblocked'); }));

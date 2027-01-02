@@ -22,7 +22,7 @@ function openVerifyIdModal() {
           <label class="btn btn-surface btn-sm" style="cursor:pointer;">📷 Scan / Upload Card<input type="file" id="vidFile" accept="image/*" capture="environment" hidden></label>
           <span class="subtle">${cardImg ? 'Card photo attached ✓' : 'Camera or gallery photo'}</span>
         </div>
-        ${cardImg ? `<img class="post-media-img" src="${cardImg}" alt="Student card preview" style="max-height:170px;margin-top:0;">` : ''}
+        ${cardImg ? `<img class="post-media-img" src="${cvSafeImgUrl(cardImg)}" alt="Student card preview" style="max-height:170px;margin-top:0;">` : ''}
         <input class="input" id="vidNum" required placeholder="Student Card Number / Matricule">
         <select class="select" id="vidMaj">${Object.values(MAJORS).map(x => `<option value="${x.code}" ${x.code===state.major?'selected':''}>${x.code} · L1</option>`).join('')}</select>
         <div class="subtle">Preview feature: the photo is not uploaded and the request stays on this device.</div>
@@ -85,7 +85,7 @@ function openBuyAdModal() {
         <option value="Campus Spotlight">Campus Spotlight</option>
       </select>
       <input class="input" id="adBrand" required placeholder="Business / Club / Website Name">
-      <input class="input" id="adUrl" type="url" required placeholder="https://yourwebsite.com">
+      <input class="input" id="adUrl" type="url" placeholder="https://yourwebsite.com (optional)">
       <input class="input" id="adText" required maxlength="80" placeholder="Short ad line (max 80 chars)">
       <button class="btn btn-accent" type="submit">Publish Ad Now</button>
     </form>`);
@@ -145,7 +145,7 @@ async function openPeerProfile(name, major = 'ST') {
 }
 
 function bindCommon(root) {
-  root.querySelectorAll('[data-save-res]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.saveRes; const i = state.savedRes.indexOf(id); if (i>=0) state.savedRes.splice(i,1); else state.savedRes.push(id); saveState(); toast(i>=0?'Removed':'Saved'); renderAll(); }));
+  root.querySelectorAll('[data-save-res]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.saveRes; const i = state.savedRes.indexOf(id); if (i>=0) state.savedRes.splice(i,1); else state.savedRes.push(id); saveState(); if (i<0 && typeof cvAwardActivityXp === 'function') cvAwardActivityXp('save', 1, 'Saved PDF'); toast(i>=0?'Removed':'Saved'); renderAll(); }));
   root.querySelectorAll('[data-add-col]').forEach(b => b.addEventListener('click', () => {
     const rid = b.dataset.addCol;
     openModal(`<div class="modal-head"><h3>Save to Collection</h3><button class="icon-btn" id="clAc">×</button></div><div class="stack">${state.collections.map(c => `<button class="trend-row" data-pick-col="${c.id}"><span>📁 ${esc(c.name)}</span><span>${c.items.includes(rid)?'✓ Added':'+ Add'}</span></button>`).join('')}</div>`);
@@ -158,24 +158,70 @@ function bindCommon(root) {
     const em = b.dataset.em;
     const uid = state.user?.id || state.user?.name || 'anon';
     if (!p.reactedBy || typeof p.reactedBy !== 'object') p.reactedBy = {};
-    if (p.reactedBy[uid] === em) { delete p.reactedBy[uid]; p.myReaction = null; }
+    const prevCounts = { '❤️': 0, '🔥': 0, '💡': 0, ...(p.reactions || {}) };
+    const wasMine = p.reactedBy[uid] === em;
+    if (wasMine) { delete p.reactedBy[uid]; p.myReaction = null; }
     else { p.reactedBy[uid] = em; p.myReaction = em; }
     const fresh = { '❤️': 0, '🔥': 0, '💡': 0 };
     Object.values(p.reactedBy).forEach(x => { if (fresh[x] !== undefined) fresh[x]++; });
     p.reactions = fresh;
-    saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p); renderFeed(); renderHome();
+    saveState();
+    if (p.myReaction && typeof cvAwardActivityXp === 'function') cvAwardActivityXp('react', 1);
+    if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p);
+    // In-place animation for every visible copy of this post's reaction pills (no DOM wipe!)
+    document.querySelectorAll(`[data-react="${CSS.escape(p.id)}"]`).forEach(btn => {
+      const bem = btn.dataset.em;
+      const oldN = Number(prevCounts[bem] || 0);
+      const newN = Number(fresh[bem] || 0);
+      const active = p.myReaction === bem;
+      btn.classList.toggle('liked', active);
+      const ico = btn.querySelector('.cv-act-ico') || btn;
+      const cnt = btn.querySelector('[data-cnt]');
+      if (bem === em) {
+        if (typeof cvPulse === 'function') cvPulse(ico, active ? 'cv-heart-pop' : 'cv-heart-unpop', 380);
+        if (typeof cvPulse === 'function') cvPulse(btn, 'cv-anim-confirm', 300);
+        if (active && typeof cvBurst === 'function') cvBurst(btn, bem);
+      }
+      if (cnt && oldN !== newN) {
+        if (typeof cvRollNumber === 'function') cvRollNumber(cnt, newN, newN > oldN ? 'up' : 'down');
+        else cnt.textContent = String(newN);
+      }
+    });
   })));
   root.querySelectorAll('[data-repost]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const p = state.posts.find(x => x.id === b.dataset.repost); if (p) {
       const uid = state.user?.id || state.user?.name || 'anon';
       if (!Array.isArray(p.repostedBy)) p.repostedBy = [];
+      const oldN = p.repostedBy.length;
       const idx = p.repostedBy.indexOf(uid);
       if (idx >= 0) { p.repostedBy.splice(idx, 1); p.reposted = false; }
       else { p.repostedBy.push(uid); p.reposted = true; }
-      p.reposts = p.repostedBy.length;
+      const newN = p.repostedBy.length;
+      p.reposts = newN;
       saveState(); if (typeof cvSyncPostReactions === 'function') cvSyncPostReactions(p);
-      renderFeed(); toast(p.reposted ? '↻ Reposted live!' : 'Repost removed');
+      document.querySelectorAll(`[data-repost="${CSS.escape(p.id)}"]`).forEach(btn => {
+        btn.classList.toggle('saved', !!p.reposted);
+        const ico = btn.querySelector('.cv-act-ico') || btn;
+        const cnt = btn.querySelector('[data-cnt]');
+        if (typeof cvPulse === 'function') cvPulse(ico, 'cv-anim-spin-tilt', 360);
+        if (cnt && oldN !== newN) {
+          if (typeof cvRollNumber === 'function') cvRollNumber(cnt, newN, newN > oldN ? 'up' : 'down');
+          else cnt.textContent = String(newN);
+        }
+      });
+      toast(p.reposted ? '↻ Reposted live!' : 'Repost removed');
     } })));
-  root.querySelectorAll('[data-save-post]').forEach(b => b.addEventListener('click', () => { const id = b.dataset.savePost; const i = state.savedPosts.indexOf(id); if (i>=0) state.savedPosts.splice(i,1); else state.savedPosts.push(id); saveState(); renderFeed(); toast(i>=0?'Removed':'Saved post'); }));
+  root.querySelectorAll('[data-save-post]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.savePost; const i = state.savedPosts.indexOf(id);
+    const nowSaved = i < 0;
+    if (nowSaved) state.savedPosts.push(id); else state.savedPosts.splice(i, 1);
+    saveState();
+    document.querySelectorAll(`[data-save-post="${CSS.escape(id)}"]`).forEach(btn => {
+      btn.classList.toggle('saved', nowSaved);
+      const ico = btn.querySelector('.cv-act-ico') || btn;
+      if (typeof cvPulse === 'function') cvPulse(ico, 'cv-heart-pop', 320);
+    });
+    toast(nowSaved ? 'Saved post' : 'Removed');
+  }));
   root.querySelectorAll('[data-mod-post]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
     const role = state.user?.role;
@@ -266,7 +312,7 @@ function bindCommon(root) {
         <div class="flex gap-8"><button class="btn btn-surface" id="canDp2" style="flex:1;">Keep Post</button><button class="btn btn-danger" id="okDp2" style="flex:1;">Yes, Delete Forever</button></div>`);
       document.getElementById('clDp2').addEventListener('click', closeModal);
       document.getElementById('canDp2').addEventListener('click', closeModal);
-      document.getElementById('okDp2').addEventListener('click', () => { state.posts = state.posts.filter(p => p.id !== pid); saveState(); if (typeof cvDeletePostOnline === 'function') cvDeletePostOnline(pid); closeModal(); renderAll(); toast('Post permanently deleted'); });
+      document.getElementById('okDp2').addEventListener('click', () => { state.posts = state.posts.filter(p => p.id !== pid); saveState(); if (typeof cvDeletePostOnline === 'function' && !state.user?.isLocalTest && !String(pid || '').startsWith('test-')) cvDeletePostOnline(pid); closeModal(); renderAll(); toast('Post permanently deleted'); });
     };
     openModal(`<div class="modal-head"><h3>Delete Post? (1/2)</h3><button class="icon-btn" id="clDp1">×</button></div>
       <p class="muted" style="margin:0 0 14px;">Are you sure you want to delete this post from Campus Feed?</p>
@@ -276,7 +322,51 @@ function bindCommon(root) {
     document.getElementById('okDp1').addEventListener('click', askStep2);
   }));
   root.querySelectorAll('[data-vo]').forEach(b => b.addEventListener('click', () => { const p = state.posts.find(x => x.id === b.dataset.vp); if (!p||!p.poll) return; if (p.pickedPoll) { const old = p.poll.find(o=>o.id===p.pickedPoll); if (old) old.votes--; } p.pickedPoll = b.dataset.vo; const nw = p.poll.find(o=>o.id===p.pickedPoll); if (nw) nw.votes++; saveState(); renderFeed(); toast('Vote counted'); }));
-  root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => requireAuth(() => { const nm = b.dataset.follow; const i = state.following.indexOf(nm); const nowF = i < 0; if (i>=0) state.following.splice(i,1); else state.following.push(nm); saveState(); if (typeof cvToggleFollowOnline === 'function') cvToggleFollowOnline(nm, nowF); renderFeed(); })));
+  root.querySelectorAll('[data-follow]').forEach(b => b.addEventListener('click', () => requireAuth(async () => {
+    const nm = String(b.dataset.follow || '').trim();
+    if (!nm) return;
+    if (state.user?.name && nm.toLowerCase() === state.user.name.trim().toLowerCase()) { toast('You cannot follow yourself.'); return; }
+    const i = state.following.findIndex(x => String(x || '').trim().toLowerCase() === nm.toLowerCase());
+    const nowF = i < 0;
+    if (nowF) state.following.push(nm); else state.following.splice(i, 1);
+    saveState();
+    // Immediate smooth in-place transition on every Follow button for this person
+    const applyFollowUi = (following) => {
+      document.querySelectorAll('[data-follow]').forEach(btn => {
+        if (String(btn.dataset.follow || '').trim().toLowerCase() !== nm.toLowerCase()) return;
+        btn.classList.toggle('btn-dark', following);
+        btn.classList.toggle('btn-surface', !following);
+        btn.textContent = following ? 'Following' : 'Follow';
+        if (typeof cvPulse === 'function') cvPulse(btn, 'cv-anim-confirm', 340);
+      });
+    };
+    applyFollowUi(nowF);
+    // Roll public profile follower counter if visible
+    const folNum = document.querySelector('#peerFolCnt, [data-fol-count]');
+    if (folNum) {
+      const cur = parseInt(folNum.textContent, 10);
+      if (!isNaN(cur)) {
+        const next = Math.max(0, cur + (nowF ? 1 : -1));
+        if (typeof cvRollNumber === 'function') cvRollNumber(folNum, next, nowF ? 'up' : 'down');
+        else folNum.textContent = String(next);
+      }
+    }
+    b.disabled = true;
+    if (typeof cvToggleFollowOnline === 'function' && !state.user?.isLocalTest) {
+      const res = await cvToggleFollowOnline(nm, nowF);
+      if (res && res.ok === false) {
+        if (nowF) state.following = state.following.filter(x => String(x || '').trim().toLowerCase() !== nm.toLowerCase());
+        else state.following.push(nm);
+        saveState();
+        applyFollowUi(!nowF);
+        b.disabled = false;
+        toast('Follow failed: ' + (res.error || 'Try again'));
+        return;
+      }
+    }
+    b.disabled = false;
+    toast(nowF ? `Following ${nm}!` : `Unfollowed ${nm}`);
+  })));
   root.querySelectorAll('[data-open-cm]').forEach(b => b.addEventListener('click', () => openCommentsDrawer(b.dataset.openCm)));
   root.querySelectorAll('[data-view-profile]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();

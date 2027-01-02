@@ -133,16 +133,68 @@ function renderStudy() {
               <button type="button" class="btn btn-surface btn-sm" id="btnSrCopy">🔗 Copy Invite</button>
             </div>
           </div>
-          <form id="srInviteForm" class="flex gap-8 wrap mb-10">
-            <input class="input" id="srInviteInp" style="flex:1;min-width:180px;" placeholder="Invite friend by @username or name...">
-            <button class="btn btn-accent btn-sm" type="submit">+ Invite</button>
-          </form>
-          <div class="flex gap-8 wrap">
-            <span class="sticker st-green">👑 ${esc(state.user?.name || state.profile.name || 'You')} (You) · ${sr.muted ? '🔇 Muted' : '🎤 Live'}</span>
-            ${(sr.members || []).map((mem, idx) => `<span class="sticker st-soft" style="gap:6px;">
-              👤 ${esc(mem)}
-              <button type="button" style="border:0;background:transparent;color:#E11D48;font-weight:900;cursor:pointer;padding:0 2px;" data-sr-kick="${idx}" title="Kick from Study Room">✕</button>
-            </span>`).join('') || `<span class="subtle" style="font-size:12px;">No friends in the room yet — invite someone above or tap <strong>⏱ Study</strong> inside any DM/Group!</span>`}
+          <div class="cv-zoom-room">
+            <div class="cv-zoom-toolbar flex items-center justify-between wrap gap-8 mb-8">
+              <div class="pill-row">
+                <button type="button" class="chip ${state.srStage !== 'board' ? 'active' : ''}" id="btnSrStageVideo">📺 Cinema / Co-Watch</button>
+                <button type="button" class="chip ${state.srStage === 'board' ? 'active' : ''}" id="btnSrStageBoard">🧑‍🏫 Whiteboard (Tableau)</button>
+              </div>
+              <div class="flex gap-6 wrap">
+                <button type="button" class="btn btn-accent btn-sm" id="btnSrMutualInvite">👥 Invite Friends</button>
+              </div>
+            </div>
+            <div class="cv-zoom-stage" id="cvZoomStage">
+              ${state.srStage === 'board' ? `
+                <div class="cv-wb-bar flex items-center justify-between wrap gap-6" style="position:relative;">
+                  <div class="flex items-center gap-6 wrap">
+                    <button type="button" class="chip active" data-wb-tool="pen">✏️ Pen</button>
+                    <button type="button" class="chip" data-wb-tool="brush">🖌 Brush</button>
+                    <button type="button" class="chip" data-wb-tool="rect">▭ Box</button>
+                    <button type="button" class="chip" data-wb-tool="circle">◯ Circle</button>
+                    <button type="button" class="chip" data-wb-tool="table">⊞ Table</button>
+                    <button type="button" class="chip" data-wb-tool="text">T Text</button>
+                    <button type="button" class="chip" data-wb-tool="eraser">🧽 Eraser</button>
+                    <div style="position:relative;display:inline-block;">
+                      <button type="button" class="btn btn-surface btn-sm" id="btnWbColorPop"><span id="wbColDot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:#1A1816;border:1.5px solid var(--border);vertical-align:middle;margin-right:4px;"></span>Color ▾</button>
+                      <div id="wbColorMenu" class="cv-wb-colmenu hidden">
+                        <div class="flex gap-6 wrap">
+                          ${['#1A1816','#2563EB','#E11D48','#16A34A','#F59E0B','#7C3AED','#06B6D4','#EC4899'].map(c => `<button type="button" class="cv-wb-swatch" data-wb-swatch="${c}" style="background:${c};" title="${c}"></button>`).join('')}
+                        </div>
+                        <label class="subtle flex items-center gap-6 mt-6" style="font-size:11px;cursor:pointer;">Custom: <input type="color" id="wbCustomCol" value="#1A1816" style="width:28px;height:22px;border:0;padding:0;background:none;cursor:pointer;"></label>
+                      </div>
+                    </div>
+                    <input type="range" id="wbSizeInp" min="2" max="20" value="4" title="Brush size" style="width:68px;">
+                  </div>
+                  <div class="flex items-center gap-6">
+                    <button type="button" class="btn btn-surface btn-sm" id="btnWbUndo" title="Undo">↩</button>
+                    <button type="button" class="btn btn-surface btn-sm" id="btnWbClear">🗑 Clear</button>
+                  </div>
+                </div>
+                <canvas id="cvWhiteboard" width="900" height="360" style="width:100%;height:300px;background:#FFFFFF;display:block;cursor:crosshair;touch-action:none;"></canvas>
+              ` : (activeYtId
+                ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(activeYtId)}?autoplay=1&rel=0" style="width:100%;height:320px;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`
+                : `<div style="height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#E2E8F0;padding:20px;text-align:center;">
+                    <div style="font-size:34px;">🎬</div>
+                    <strong>Cinema Stage Ready</strong>
+                    <div style="font-size:12.5px;opacity:.75;">Pick any study video below to stream together, or switch to <strong>Whiteboard (Tableau)</strong> to draw &amp; explain!</div>
+                  </div>`)}
+            </div>
+            <div class="cv-seat-strip mt-10">
+              <div class="cv-seat-card is-me">
+                <span class="avatar" style="width:38px;height:38px;background:var(--accent);">${esc((state.user?.name || state.profile.name || 'Y').slice(0,2).toUpperCase())}</span>
+                <strong style="font-size:12px;">👑 ${esc(state.user?.name || state.profile.name || 'You')}</strong>
+                <span class="subtle" style="font-size:10.5px;">${sr.muted ? '🔇 Muted' : '🎤 Host · Live'}</span>
+              </div>
+              ${(sr.members || []).map((mem, idx) => {
+                const mutedList = Array.isArray(sr.mutedMembers) ? sr.mutedMembers : [];
+                const isM = mutedList.includes(mem);
+                return `<button type="button" class="cv-seat-card" data-sr-person="${idx}" title="Tap to Mute or Kick">
+                  <span class="avatar" style="width:38px;height:38px;background:#334155;">${esc(String(mem).slice(0,2).toUpperCase())}</span>
+                  <strong style="font-size:12px;">${esc(mem)}</strong>
+                  <span class="subtle" style="font-size:10.5px;">${isM ? '🔇 Muted' : '🎤 In room'} · ⋯</span>
+                </button>`;
+              }).join('') || `<div class="subtle" style="font-size:12px;padding:10px;">No friends in the room yet — tap <strong>👥 Invite Friends</strong> to add mutual friends!</div>`}
+            </div>
           </div>
         `;
       })()}
@@ -335,5 +387,228 @@ function renderStudy() {
     const removed = state.studyRoom.members.splice(Number(b.dataset.srKick), 1);
     saveState(); renderStudy(); toast('Removed ' + (removed[0] || 'member') + ' from Study Room');
   }));
+  if (typeof _cvBindStudyRoomExtras === 'function') _cvBindStudyRoomExtras();
   bindCommon(el);
+}
+
+
+// Study Room Stage, Whiteboard, Mutual Friends Invite & Mute/Kick Controls
+function _cvBindStudyRoomExtras() {
+  const bVid = document.getElementById('btnSrStageVideo');
+  const bBrd = document.getElementById('btnSrStageBoard');
+  if (bVid) bVid.addEventListener('click', () => { state.srStage = 'video'; saveState(); renderStudy(); });
+  if (bBrd) bBrd.addEventListener('click', () => { state.srStage = 'board'; saveState(); renderStudy(); });
+
+  // Microsoft Whiteboard-style canvas
+  const cvs = document.getElementById('cvWhiteboard');
+  if (cvs) {
+    const ctx = cvs.getContext('2d');
+    const history = [];
+    const pushHist = () => { try { history.push(cvs.toDataURL('image/png')); if (history.length > 15) history.shift(); } catch (_) {} };
+    if (state.srBoardImg) {
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, cvs.width, cvs.height); pushHist(); };
+      img.src = state.srBoardImg;
+    } else {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, cvs.width, cvs.height);
+      pushHist();
+    }
+    let tool = 'pen', col = '#1A1816', lw = 4, drawing = false, sx = 0, sy = 0, lastX = 0, lastY = 0, snapshot = null;
+    const saveImg = () => { try { state.srBoardImg = cvs.toDataURL('image/png'); } catch (_) {} };
+    const getPos = e => {
+      const r = cvs.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return { x: (pt.clientX - r.left) * (cvs.width / r.width), y: (pt.clientY - r.top) * (cvs.height / r.height) };
+    };
+    const drawTableAt = (x, y, w, h) => {
+      const rows = 3, cols = 3;
+      const rw = Math.abs(w) < 40 ? 270 : w;
+      const rh = Math.abs(h) < 40 ? 150 : h;
+      const x0 = rw >= 0 ? x : x + rw, y0 = rh >= 0 ? y : y + rh;
+      const aw = Math.abs(rw), ah = Math.abs(rh);
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, lw * 0.6);
+      ctx.strokeRect(x0, y0, aw, ah);
+      for (let i = 1; i < rows; i++) { ctx.beginPath(); ctx.moveTo(x0, y0 + (ah / rows) * i); ctx.lineTo(x0 + aw, y0 + (ah / rows) * i); ctx.stroke(); }
+      for (let j = 1; j < cols; j++) { ctx.beginPath(); ctx.moveTo(x0 + (aw / cols) * j, y0); ctx.lineTo(x0 + (aw / cols) * j, y0 + ah); ctx.stroke(); }
+    };
+    let activeInp = null;
+    const placeText = (p) => {
+      if (activeInp) { try { activeInp.blur(); } catch {} }
+      const parent = cvs.parentElement;
+      if (parent && getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+      const rect = cvs.getBoundingClientRect();
+      const scaleX = rect.width / (cvs.width || 1);
+      const scaleY = rect.height / (cvs.height || 1);
+      const fontSize = Math.max(18, lw * 4 + 8);
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'cv-wb-inline-inp';
+      inp.placeholder = 'Type here...';
+      inp.style.left = Math.max(4, Math.min(rect.width - 140, p.x * scaleX)) + 'px';
+      inp.style.top = Math.max(4, Math.min(rect.height - 34, p.y * scaleY - fontSize * 0.85 * scaleY)) + 'px';
+      inp.style.color = col;
+      inp.style.caretColor = col;
+      inp.style.fontSize = Math.max(14, Math.round(fontSize * scaleY)) + 'px';
+      (parent || document.body).appendChild(inp);
+      activeInp = inp;
+      let committed = false;
+      const commit = (cancel) => {
+        if (committed) return;
+        committed = true;
+        const val = (inp.value || '').trim();
+        inp.remove();
+        if (activeInp === inp) activeInp = null;
+        if (!cancel && val) {
+          ctx.fillStyle = col; ctx.globalAlpha = 1;
+          ctx.font = `bold ${fontSize}px system-ui, sans-serif`;
+          ctx.fillText(val.slice(0, 100), p.x, p.y);
+          pushHist(); saveImg();
+          if (typeof cvAwardActivityXp === 'function') cvAwardActivityXp('study', 2, 'Whiteboard explain');
+        }
+      };
+      inp.addEventListener('keydown', ev => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') { ev.preventDefault(); commit(false); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); commit(true); }
+      });
+      inp.addEventListener('blur', () => commit(false));
+      setTimeout(() => inp.focus(), 10);
+    };
+    const start = e => {
+      const p = getPos(e);
+      if (tool === 'text') { placeText(p); return; }
+      drawing = true; sx = lastX = p.x; sy = lastY = p.y;
+      if (tool === 'rect' || tool === 'circle' || tool === 'table') snapshot = ctx.getImageData(0, 0, cvs.width, cvs.height);
+    };
+    const move = e => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      if (tool === 'pen' || tool === 'brush' || tool === 'eraser') {
+        ctx.save();
+        ctx.strokeStyle = tool === 'eraser' ? '#FFFFFF' : col;
+        ctx.globalAlpha = tool === 'brush' ? 0.35 : 1;
+        ctx.lineWidth = tool === 'eraser' ? lw * 3.5 : (tool === 'brush' ? lw * 3.2 : lw);
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y); ctx.stroke();
+        ctx.restore();
+        lastX = p.x; lastY = p.y;
+      } else if (snapshot) {
+        ctx.putImageData(snapshot, 0, 0);
+        ctx.save();
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, lw * 0.7);
+        if (tool === 'rect') ctx.strokeRect(sx, sy, p.x - sx, p.y - sy);
+        if (tool === 'circle') {
+          ctx.beginPath();
+          ctx.ellipse((sx + p.x) / 2, (sy + p.y) / 2, Math.max(4, Math.abs(p.x - sx) / 2), Math.max(4, Math.abs(p.y - sy) / 2), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (tool === 'table') drawTableAt(sx, sy, p.x - sx, p.y - sy);
+        ctx.restore();
+      }
+    };
+    const end = () => { if (!drawing) return; drawing = false; snapshot = null; pushHist(); saveImg(); };
+    cvs.addEventListener('mousedown', start); cvs.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    cvs.addEventListener('touchstart', start, { passive: false }); cvs.addEventListener('touchmove', move, { passive: false }); cvs.addEventListener('touchend', end);
+
+    document.querySelectorAll('[data-wb-tool]').forEach(b => b.addEventListener('click', () => {
+      tool = b.dataset.wbTool;
+      document.querySelectorAll('[data-wb-tool]').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      cvs.style.cursor = tool === 'text' ? 'text' : (tool === 'eraser' ? 'cell' : 'crosshair');
+    }));
+    const colBtn = document.getElementById('btnWbColorPop');
+    const colMenu = document.getElementById('wbColorMenu');
+    const colDot = document.getElementById('wbColDot');
+    const setColor = c => { col = c; if (colDot) colDot.style.background = c; if (colMenu) colMenu.classList.add('hidden'); };
+    if (colBtn && colMenu) colBtn.addEventListener('click', e => { e.stopPropagation(); colMenu.classList.toggle('hidden'); });
+    document.querySelectorAll('[data-wb-swatch]').forEach(b => b.addEventListener('click', () => setColor(b.dataset.wbSwatch)));
+    const cc = document.getElementById('wbCustomCol');
+    if (cc) cc.addEventListener('input', e => setColor(e.target.value));
+    const sz = document.getElementById('wbSizeInp');
+    if (sz) sz.addEventListener('input', e => { lw = Number(e.target.value) || 4; });
+    const undo = document.getElementById('btnWbUndo');
+    if (undo) undo.addEventListener('click', () => {
+      if (history.length <= 1) return;
+      history.pop();
+      const img = new Image();
+      img.onload = () => { ctx.clearRect(0, 0, cvs.width, cvs.height); ctx.drawImage(img, 0, 0); saveImg(); };
+      img.src = history[history.length - 1];
+    });
+    const clr = document.getElementById('btnWbClear');
+    if (clr) clr.addEventListener('click', () => { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cvs.width, cvs.height); pushHist(); saveImg(); toast('Whiteboard cleared'); });
+  }
+
+  // Mutual Friends Invite modal (they follow you AND you follow them)
+  const invBtn = document.getElementById('btnSrMutualInvite');
+  if (invBtn) invBtn.addEventListener('click', async () => {
+    const me = String(state.user?.name || '').trim();
+    const myFol = (state.following || []).map(x => String(x || '').trim());
+    let followers = [];
+    if (me && typeof cvGetFollowListOnline === 'function') {
+      followers = await cvGetFollowListOnline(me, 'followers');
+    }
+    const folSet = new Set(followers.map(x => x.toLowerCase()));
+    const mutuals = myFol.filter(n => folSet.has(n.toLowerCase()));
+    const listToShow = mutuals.length ? mutuals : [];
+    const sr = state.studyRoom || { members: [] };
+    openModal(`<div class="modal-head"><h3>👥 Invite Mutual Friends</h3><button class="icon-btn" id="clSrInv">×</button></div>
+      <div class="subtle mb-10">Only friends where <strong>you follow them &amp; they follow you</strong> appear here.</div>
+      <div class="stack" style="gap:8px;max-height:300px;overflow-y:auto;">
+        ${listToShow.length ? listToShow.map(nm => {
+          const inRoom = (sr.members || []).includes(nm);
+          return `<div class="vault-row">
+            <div class="flex items-center gap-8"><span class="avatar" style="width:32px;height:32px;font-size:11px;background:var(--accent);">${esc(nm.slice(0,2).toUpperCase())}</span><strong>${esc(nm)}</strong></div>
+            <button type="button" class="btn ${inRoom ? 'btn-surface' : 'btn-accent'} btn-sm" data-sr-add="${esc(nm)}" ${inRoom ? 'disabled' : ''}>${inRoom ? 'In room ✓' : '+ Invite'}</button>
+          </div>`;
+        }).join('') : `<div class="card-flat subtle" style="text-align:center;padding:18px;">No mutual friends yet — follow back someone who follows you first!</div>`}
+      </div>`);
+    const cl = document.getElementById('clSrInv'); if (cl) cl.addEventListener('click', closeModal);
+    document.querySelectorAll('[data-sr-add]').forEach(b => b.addEventListener('click', () => {
+      const nm = b.dataset.srAdd;
+      if (!state.studyRoom) state.studyRoom = { id: 'CV-' + Math.floor(1000 + Math.random()*9000), host: me || 'You', muted: false, members: [], mutedMembers: [] };
+      if (!Array.isArray(state.studyRoom.members)) state.studyRoom.members = [];
+      if (!state.studyRoom.members.includes(nm)) state.studyRoom.members.push(nm);
+      saveState(); closeModal(); renderStudy(); toast(`Invited ${nm} to the Study Room!`);
+    }));
+  });
+
+  // Participant click -> Mute or Kick (with "Are you sure?" confirmation)
+  document.querySelectorAll('[data-sr-person]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.srPerson);
+      const sr = state.studyRoom;
+      if (!sr || !Array.isArray(sr.members) || !sr.members[idx]) return;
+      const mem = sr.members[idx];
+      if (!Array.isArray(sr.mutedMembers)) sr.mutedMembers = [];
+      const isMuted = sr.mutedMembers.includes(mem);
+      openModal(`<div class="modal-head"><h3>Manage ${esc(mem)}</h3><button class="icon-btn" id="clSrP">×</button></div>
+        <div class="stack" style="gap:10px;">
+          <button type="button" class="btn btn-surface" id="btnSrTogglePMute">${isMuted ? '🔊 Unmute ' + esc(mem) : '🔇 Mute ' + esc(mem)}</button>
+          <button type="button" class="btn btn-danger" id="btnSrAskKick">🚪 Kick ${esc(mem)} from Room</button>
+        </div>`);
+      document.getElementById('clSrP').addEventListener('click', closeModal);
+      document.getElementById('btnSrTogglePMute').addEventListener('click', () => {
+        if (isMuted) sr.mutedMembers = sr.mutedMembers.filter(x => x !== mem);
+        else sr.mutedMembers.push(mem);
+        saveState(); closeModal(); renderStudy(); toast(isMuted ? `Unmuted ${mem}` : `Muted ${mem}`);
+      });
+      document.getElementById('btnSrAskKick').addEventListener('click', () => {
+        openModal(`<div class="modal-head"><h3>Kick Participant?</h3><button class="icon-btn" id="clSrK">×</button></div>
+          <p class="muted" style="margin:0 0 14px;">Are you sure you want to kick <strong>${esc(mem)}</strong> from this Study Room?</p>
+          <div class="flex gap-8">
+            <button type="button" class="btn btn-surface" id="btnSrCanK" style="flex:1;">Cancel</button>
+            <button type="button" class="btn btn-danger" id="btnSrDoK" style="flex:1;">Yes, Kick</button>
+          </div>`);
+        document.getElementById('clSrK').addEventListener('click', closeModal);
+        document.getElementById('btnSrCanK').addEventListener('click', closeModal);
+        document.getElementById('btnSrDoK').addEventListener('click', () => {
+          sr.members.splice(idx, 1);
+          sr.mutedMembers = (sr.mutedMembers || []).filter(x => x !== mem);
+          saveState(); closeModal(); renderStudy(); toast(`Kicked ${mem} from Study Room`);
+        });
+      });
+    });
+  });
 }

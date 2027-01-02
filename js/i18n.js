@@ -4,7 +4,7 @@ const I18N = {
   en: {
     grp_main: 'Main', grp_tools: 'Tools & You',
     home: 'Home', majors: 'Majors', vault: 'Vault', feed: 'Feed', messages: 'Chat',
-    calc: 'XP Shop', study: 'Study Space', collections: 'Saved', profile: 'Profile', settings: 'Settings',
+    calc: 'XP Shop', study: 'Study Space', collections: 'Personal Space', profile: 'Profile', settings: 'Settings',
     signin: '→ Sign in', out: 'Out', new_post: '+ New Post',
     search_ph: 'Search majors, modules, people, PDFs...',
     lang_updated: 'Language switched to English'

@@ -13,7 +13,7 @@ function openCreatePostModal() {
     }
   }
   const m = mj();
-  let mediaTab = 'photo', photoData = '', pdfName = '', caption = '', tags = ['#L1', '#' + m.code], anon = false, dmsOff = false, hideLikes = false, commentsOff = false, pollOn = false;
+  let mediaTab = 'photo', photoData = '', pdfName = '', voiceData = '', voiceDur = '', _vpRec = null, _vpChunks = [], _vpSec = 0, _vpTick = null, caption = '', tags = ['#L1', '#' + m.code], anon = false, dmsOff = false, hideLikes = false, commentsOff = false, pollOn = false;
   const SUGGESTED_TAGS = ['#TD4', '#AmphiA', '#ExamPrep', '#Summary', '#Cours'];
 
   const renderPage = () => {
@@ -44,6 +44,7 @@ function openCreatePostModal() {
               <div class="pill-row">
                 <button type="button" class="chip ${mediaTab==='photo'?'active':''}" data-pmtab="photo">📷 Photo</button>
                 <button type="button" class="chip ${mediaTab==='pdf'?'active':''}" data-pmtab="pdf">📄 Attach PDF</button>
+                <button type="button" class="chip ${mediaTab==='voice'?'active':''}" data-pmtab="voice">🎤 Voice Note</button>
                 <button type="button" class="chip ${pollOn?'active':''}" id="pmTogglePoll">📊 Poll</button>
               </div>
               ${mediaTab === 'photo' ? `
@@ -55,9 +56,18 @@ function openCreatePostModal() {
                   <span class="btn btn-surface btn-sm">Browse Files</span>
                   <input type="file" id="cpPhotoInp" accept="image/*" hidden>
                 </label>
-                ${photoData ? `<div class="flex items-center justify-between gap-8" style="background:var(--soft);padding:8px 12px;border-radius:12px;border:1.5px solid var(--border);"><div class="flex items-center gap-10"><img src="${photoData}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1.5px solid var(--border);"><div><strong style="font-size:13px;">Photo attached</strong><div class="subtle" style="font-size:11px;">Ready to publish</div></div></div><button type="button" class="btn btn-surface btn-sm" id="cpClrPhoto">Remove</button></div>` : ''}
+                ${photoData ? `<div class="flex items-center justify-between gap-8" style="background:var(--soft);padding:8px 12px;border-radius:12px;border:1.5px solid var(--border);"><div class="flex items-center gap-10"><img src="${cvSafeImgUrl(photoData)}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1.5px solid var(--border);"><div><strong style="font-size:13px;">Photo attached</strong><div class="subtle" style="font-size:11px;">Ready to publish</div></div></div><button type="button" class="btn btn-surface btn-sm" id="cpClrPhoto">Remove</button></div>` : ''}
               ` : `
-                <input class="input" id="cpPdfInp" value="${esc(pdfName)}" placeholder="PDF title (e.g. Analyse_1_TD4.pdf) — Save-only">
+                ${mediaTab === 'voice' ? `
+                <div class="card-flat flex items-center justify-between gap-10 wrap" style="background:var(--soft);">
+                  <div class="flex items-center gap-8">
+                    <button type="button" class="btn btn-accent btn-sm" id="cpVoiceRecBtn">● Record Voice Note</button>
+                    <span class="subtle" id="cpVoiceTimer" style="font-weight:800;">${voiceDur ? esc(voiceDur) + ' ready ✓' : '0:00'}</span>
+                  </div>
+                  ${voiceData ? `<button type="button" class="btn btn-surface btn-sm" id="cpVoiceClrBtn">Remove</button>` : ''}
+                </div>
+                ${voiceData ? `<audio controls src="${cvSafeMediaUrl(voiceData)}" style="width:100%;height:38px;margin-top:6px;"></audio>` : ''}
+              ` : `<input class="input" id="cpPdfInp" value="${esc(pdfName)}" placeholder="PDF title (e.g. Analyse_1_TD4.pdf) — Save-only">`}
               `}
               ${pollOn ? `<div class="grid-2" style="gap:8px;"><input class="input" id="cpPollA" placeholder="Option 1 (e.g. Yes)"><input class="input" id="cpPollB" placeholder="Option 2 (e.g. No)"></div>` : ''}
             </div>
@@ -95,7 +105,7 @@ function openCreatePostModal() {
               </div>
               <div id="cpPrevTxt" style="font-size:13.5px;line-height:1.5;white-space:pre-wrap;">${esc(caption || 'Your post caption will appear here live...')}</div>
               <div class="flex gap-6 wrap">${tags.map(t => `<span style="color:var(--accent);font-size:12px;font-weight:800;">${esc(t)}</span>`).join('')}</div>
-              ${photoData ? `<img src="${photoData}" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;border:1.5px solid var(--border);">` : `<div style="height:140px;border-radius:12px;border:1.5px dashed var(--border-soft);display:grid;place-items:center;color:var(--subtle);font-size:12px;">Photo preview appears here</div>`}
+              ${photoData ? `<img src="${cvSafeImgUrl(photoData)}" style="width:100%;max-height:280px;object-fit:cover;border-radius:12px;border:1.5px solid var(--border);">` : `<div style="height:140px;border-radius:12px;border:1.5px dashed var(--border-soft);display:grid;place-items:center;color:var(--subtle);font-size:12px;">Photo preview appears here</div>`}
               ${pdfName ? `<div class="post-pdf-pill"><span class="dm-pdf-ico">PDF</span><strong style="font-size:12.5px;">${esc(pdfName)}</strong></div>` : ''}
               <div class="flex items-center justify-between subtle" style="font-size:11.5px;border-top:1px solid var(--border-soft);padding-top:8px;">
                 <span>${hideLikes ? '❤️ Likes hidden' : '❤️ 0  🔥 0  💡 0'}</span>
@@ -107,7 +117,7 @@ function openCreatePostModal() {
       </div>`);
 
     const doPublish = async () => {
-      if (!caption.trim() && !photoData && !pdfName.trim()) { toast('Add a caption, photo, or PDF first!'); return; }
+      if (!caption.trim() && !photoData && !pdfName.trim() && !voiceData) { toast('Add a caption, photo, or PDF first!'); return; }
       const b1 = document.getElementById('cpPubBtn');
       const b2 = document.getElementById('cpPubBtnTop');
       if (b1) { b1.disabled = true; b1.textContent = '⏳ Uploading...'; }
@@ -120,11 +130,16 @@ function openCreatePostModal() {
       if (imgToSave && imgToSave.length > 150000 && typeof cvCompressDataUrl === 'function') {
         imgToSave = await cvCompressDataUrl(imgToSave, 900, 900, 0.78);
       }
+      if (typeof cvCheckBadWordsOrToast === 'function' && (cvCheckBadWordsOrToast(caption) || cvCheckBadWordsOrToast(tags.join(' ')))) {
+        if (b1) { b1.disabled = false; b1.textContent = 'Publish Post →'; }
+        if (b2) { b2.disabled = false; b2.textContent = 'Publish Now →'; }
+        return;
+      }
       const postObj = {
         id: pid, author: state.user?.name || 'Student', authorAvatar: anon ? '' : (state.profile?.avatarImg || ''),
         authorRole: state.user?.role || 'student', major: m.code, cat: pdfName ? 'resource' : 'discussion',
         anon, dmsOff: anon || dmsOff, hideLikes, commentsOff,
-        text: caption.trim(), tags, photoImg: imgToSave, pdfName: pdfName.trim(),
+        text: caption.trim(), tags, photoImg: imgToSave, pdfName: pdfName.trim(), voiceData: voiceData || '', voiceDur: voiceDur || '',
         poll, time: 'Just now', reactions: { '❤️': 0, '🔥': 0, '💡': 0 }, reactedBy: {},
         reposts: 0, repostedBy: [], comments: []
       };
@@ -160,6 +175,47 @@ function openCreatePostModal() {
     if (pi) pi.addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { photoData = rd.result; renderPage(); }; rd.readAsDataURL(f); });
     const clrP = document.getElementById('cpClrPhoto'); if (clrP) clrP.addEventListener('click', () => { photoData = ''; renderPage(); });
     const pdfI = document.getElementById('cpPdfInp'); if (pdfI) pdfI.addEventListener('input', e => { pdfName = e.target.value; });
+    const vClr = document.getElementById('cpVoiceClrBtn');
+    if (vClr) vClr.addEventListener('click', () => { voiceData = ''; voiceDur = ''; renderPage(); });
+    const vBtn = document.getElementById('cpVoiceRecBtn');
+    if (vBtn) vBtn.addEventListener('click', async () => {
+      if (_vpRec && _vpRec.state === 'recording') {
+        _vpRec.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Microphone not available in this browser'); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        _vpChunks = []; _vpSec = 0;
+        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(x => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || '';
+        _vpRec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        _vpRec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) _vpChunks.push(ev.data); };
+        _vpRec.onstop = () => {
+          clearInterval(_vpTick);
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(_vpChunks, { type: _vpRec.mimeType || 'audio/webm' });
+          const mm = Math.floor(_vpSec / 60), ss = String(_vpSec % 60).padStart(2, '0');
+          voiceDur = mm + ':' + ss;
+          const rd = new FileReader();
+          rd.onload = () => { voiceData = rd.result; renderPage(); toast('Voice note attached!'); };
+          rd.readAsDataURL(blob);
+        };
+        const _vpHost = vBtn.parentElement;
+        const _stopWave = (typeof cvAttachLiveWaveform === 'function') ? cvAttachLiveWaveform(stream, _vpHost, 12) : () => {};
+        const _origStop = _vpRec.onstop;
+        _vpRec.onstop = (...a) => { _stopWave(); return _origStop.apply(_vpRec, a); };
+        _vpRec.start();
+        vBtn.textContent = '■ Stop Recording';
+        vBtn.classList.add('btn-dark');
+        clearInterval(_vpTick);
+        _vpTick = setInterval(() => {
+          _vpSec++;
+          const tm = document.getElementById('cpVoiceTimer');
+          if (tm) tm.textContent = Math.floor(_vpSec / 60) + ':' + String(_vpSec % 60).padStart(2, '0') + ' ●';
+          if (_vpSec >= 90 && _vpRec && _vpRec.state === 'recording') _vpRec.stop();
+        }, 1000);
+      } catch (err) { toast('Allow microphone access to record a voice note'); }
+    });
     const tx = document.getElementById('cpTxt');
     if (tx) tx.addEventListener('input', e => {
       caption = e.target.value;
@@ -389,7 +445,7 @@ function openSendDmPhotoModal(active) {
           <label class="btn btn-surface btn-sm" style="cursor:pointer;">Choose Image<input type="file" id="dmPhFile" accept="image/*" hidden></label>
           <button type="button" class="btn btn-surface btn-sm" id="dmPhSample">Use Sample Snapshot</button>
         </div>
-        ${imgData ? `<img class="post-media-img" src="${imgData}" alt="Preview" style="max-height:190px;">` : `<div class="card-flat subtle" style="text-align:center;padding:24px;">Pick a photo from your device or use the sample snapshot.</div>`}
+        ${imgData ? `<img class="post-media-img" src="${cvSafeImgUrl(imgData)}" alt="Preview" style="max-height:190px;">` : `<div class="card-flat subtle" style="text-align:center;padding:24px;">Pick a photo from your device or use the sample snapshot.</div>`}
         <div>
           <strong style="font-size:12.5px;display:block;margin-bottom:6px;">View Mode</strong>
           <div class="pill-row">
@@ -431,7 +487,7 @@ function openDmPhotoViewer(msg, active) {
     msg.viewsLeft = remaining;
     saveState();
     openModal(`<div class="modal-head"><h3>${msg.maxViews === 1 ? '1× View-Once Photo' : '2× View-Twice Photo'}</h3><button class="icon-btn" id="clPvPh">×</button></div>
-      <img class="post-media-img" src="${msg.imgData}" alt="Disappearing photo" style="max-height:360px;margin-top:0;">
+      <img class="post-media-img" src="${cvSafeImgUrl(msg.imgData)}" alt="Disappearing photo" style="max-height:360px;margin-top:0;">
       <div class="card-flat mt-12" style="background:var(--amber-soft);text-align:center;font-weight:800;font-size:13px;">
         ${remaining > 0 ? `${remaining} view remaining before this photo locks.` : 'Final view — this photo is now locked & expired.'}
       </div>`);
@@ -439,7 +495,7 @@ function openDmPhotoViewer(msg, active) {
     renderMessages();
   } else {
     openModal(`<div class="modal-head"><h3>Photo</h3><button class="icon-btn" id="clPvPh">×</button></div>
-      <img class="post-media-img" src="${msg.imgData}" alt="Shared photo" style="max-height:420px;margin-top:0;">`);
+      <img class="post-media-img" src="${cvSafeImgUrl(msg.imgData)}" alt="Shared photo" style="max-height:420px;margin-top:0;">`);
     document.getElementById('clPvPh').addEventListener('click', closeModal);
   }
 }
@@ -515,6 +571,10 @@ function openVoiceNoteModal(active) {
         if (sendB) sendB.disabled = false;
         setStatus(`Recorded ${fmtSec(Math.max(1, sec))} — preview or tap Send!`);
       };
+      const _dmHost = document.getElementById('vcStatus')?.parentElement;
+      const _stopDmWave = (typeof cvAttachLiveWaveform === 'function') ? cvAttachLiveWaveform(stream, _dmHost, 16) : () => {};
+      const _origDmStop = recorder.onstop;
+      recorder.onstop = (...a) => { _stopDmWave(); return _origDmStop.apply(recorder, a); };
       recorder.start(250);
       isRecording = true;
       e.target.textContent = '■ Stop Recording';
@@ -616,8 +676,40 @@ function openSendDmPdfModal(active) {
       </div>
     </div>`);
   document.getElementById('clDmPd').addEventListener('click', closeModal);
-  document.getElementById('dmPdFile').addEventListener('change', e => {
+  function cvScanPdfSafety(file) {
+    return new Promise(resolve => {
+      if (!file || file.size > 15 * 1024 * 1024) { resolve({ ok: false, reason: 'File too large (max 15 MB).' }); return; }
+      const rd = new FileReader();
+      rd.onload = () => {
+        const bytes = new Uint8Array(rd.result || []);
+        const head = new TextDecoder('latin1').decode(bytes.slice(0, 8));
+        if (!head.startsWith('%PDF-')) { resolve({ ok: false, reason: 'Not a valid PDF file header.' }); return; }
+        const body = new TextDecoder('latin1').decode(bytes.slice(0, Math.min(bytes.length, 400000)));
+        const bad = /\/(JavaScript|JS|Launch|OpenAction|AA|EmbeddedFile|RichMedia)\b/.test(body);
+        if (bad) resolve({ ok: false, suspicious: true, reason: 'PDF contains active scripts or embedded executables.' });
+        else resolve({ ok: true });
+      };
+      rd.onerror = () => resolve({ ok: false, reason: 'Could not read PDF file.' });
+      rd.readAsArrayBuffer(file);
+    });
+  }
+  document.getElementById('dmPdFile').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
+    const scan = await cvScanPdfSafety(f);
+    if (!scan.ok) {
+      if (scan.suspicious) {
+        state.pdfStrikes = (Number(state.pdfStrikes) || 0) + 1;
+        state.profile.pdfWarning = 'Flagged for attempting to upload a suspicious PDF (' + state.pdfStrikes + '/3).';
+        if (state.pdfStrikes >= 3) { state.profile.suspended = true; }
+        saveState();
+        toast('🚨 Blocked suspicious PDF! Strike ' + state.pdfStrikes + '/3 recorded.', 'error');
+      } else {
+        toast('PDF blocked: ' + scan.reason, 'error');
+      }
+      e.target.value = '';
+      return;
+    }
+    toast('✓ Basic check passed — queued for 24h admin verification.', 'warning');
     const kb = Math.max(1, Math.round(f.size / 1024));
     active.msgs.push({
       id: 'm' + Date.now(), from: 'me', text: '', time: 'Now', seen: true,
@@ -779,8 +871,29 @@ function openCommentsDrawer(pid, replyToId = null) {
       }).join('') || '<div class="subtle">No comments yet.</div>'}
     </div>
     ${replyTarget ? `<div class="flex items-center justify-between card-flat" style="padding:6px 10px;background:var(--accent-soft);font-size:12px;"><span>Replying to <strong>${esc(replyTarget.author)}</strong></span><button type="button" class="link-btn" id="cmCancelReply">×</button></div>` : ''}
-    <div id="cmGifBar" class="card-flat" style="display:none;padding:10px;gap:8px;flex-direction:column;">
+    <div id="cmGifBar" class="card-flat" style="display:none;padding:10px;gap:8px;flex-direction:column;max-height:290px;overflow-y:auto;">
+      <div class="flex items-center gap-6">
+        <input class="input" id="cmGifSearch" placeholder="Search GIFs (study, laugh, gg, brain, fire)..." style="flex:1;padding:6px 10px;font-size:12px;">
+        <a class="btn btn-surface btn-sm" href="https://giphy.com/search/reaction" target="_blank" rel="noopener" style="font-size:11px;white-space:nowrap;">🌐 GIPHY ↗</a>
+      </div>
+      <div class="grid-2" id="cmGifGrid" style="gap:6px;">
+        ${[
+          { tags: 'study focus typing homework', label: 'Studying', url: 'https://media.giphy.com/media/LmNwrBhejkK9EFP504/giphy.gif' },
+          { tags: 'gg win celebrate party happy', label: 'GG / Celebrate', url: 'https://media.giphy.com/media/g9582DNuQppxC/giphy.gif' },
+          { tags: 'laugh funny lol meme haha', label: 'Laughing', url: 'https://media.giphy.com/media/3o6ozvv0zsJskzOCbu/giphy.gif' },
+          { tags: 'mind blown brain smart genius', label: 'Mind Blown', url: 'https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif' },
+          { tags: 'fire lit awesome hype', label: 'This is Fine', url: 'https://media.giphy.com/media/QMHoU66sBXqqLqYvGO/giphy.gif' },
+          { tags: 'applause clap respect bravo', label: 'Applause', url: 'https://media.giphy.com/media/l3q2XhfQ8oCkm1Ts4/giphy.gif' }
+        ].map(g => `<button type="button" class="card-flat" data-pick-gif-url="${g.url}" data-gif-tags="${g.tags}" style="padding:0;overflow:hidden;border-radius:10px;cursor:pointer;position:relative;aspect-ratio:16/10;background:var(--soft);">
+          <img src="${cvSafeImgUrl(g.url)}" alt="${g.label}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;">
+          <span style="position:absolute;bottom:3px;left:4px;background:rgba(0,0,0,.65);color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;">${g.label}</span>
+        </button>`).join('')}
+      </div>
       <div class="flex gap-6 wrap">${presetGifs.map((g,i) => `<button type="button" class="btn btn-sm" data-pick-gif="${i}" style="background:${g.bg};color:#fff;border:1.5px solid var(--border);font-size:11px;">${esc(g.label)}</button>`).join('')}</div>
+      <div class="flex gap-6 items-center">
+        <input class="input" id="cmGifUrlInp" placeholder="Paste any GIF URL (https://...gif)" style="flex:1;padding:6px 10px;font-size:12px;">
+        <button type="button" class="btn btn-accent btn-sm" id="cmGifUrlSend">Post</button>
+      </div>
       <label class="btn btn-surface btn-sm" style="cursor:pointer;text-align:center;">📁 Upload GIF / Image<input type="file" id="cmGifFile" accept="image/gif,image/*" hidden></label>
     </div>
     <form id="cmF" class="flex gap-6 items-center">
@@ -822,6 +935,25 @@ function openCommentsDrawer(pid, replyToId = null) {
   document.getElementById('cmGifToggle').addEventListener('click', () => {
     gifBar.style.display = gifBar.style.display === 'none' ? 'flex' : 'none';
   });
+  const gifSearch = document.getElementById('cmGifSearch');
+  if (gifSearch) gifSearch.addEventListener('input', () => {
+    const q = gifSearch.value.trim().toLowerCase();
+    dc.querySelectorAll('[data-pick-gif-url]').forEach(btn => {
+      const match = !q || (btn.dataset.gifTags || '').includes(q);
+      btn.style.display = match ? '' : 'none';
+    });
+  });
+  dc.querySelectorAll('[data-pick-gif-url]').forEach(b => b.addEventListener('click', () => requireAuth(() => {
+    p.comments.push({ id: 'cm'+Date.now(), author: state.user.name, major: state.user.major, text: '', gifImg: b.dataset.pickGifUrl, reactions: {}, replies: [] });
+    saveState(); renderFeed(); openCommentsDrawer(pid); toast('GIF comment posted!');
+  })));
+  const gifUrlSend = document.getElementById('cmGifUrlSend');
+  if (gifUrlSend) gifUrlSend.addEventListener('click', () => requireAuth(() => {
+    const u = (document.getElementById('cmGifUrlInp')?.value || '').trim();
+    if (!/^https?:\/\//i.test(u)) { toast('Paste a valid https:// GIF URL', 'error'); return; }
+    p.comments.push({ id: 'cm'+Date.now(), author: state.user.name, major: state.user.major, text: '', gifImg: u, reactions: {}, replies: [] });
+    saveState(); renderFeed(); openCommentsDrawer(pid); toast('GIF comment posted!');
+  }));
   dc.querySelectorAll('[data-pick-gif]').forEach(b => b.addEventListener('click', () => requireAuth(() => {
     const g = presetGifs[Number(b.dataset.pickGif)];
     p.comments.push({ id: 'cm'+Date.now(), author: state.user.name, major: state.user.major, text: '', gifLabel: g.label, gifBg: g.bg, reactions: {}, replies: [] });

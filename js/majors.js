@@ -1,85 +1,143 @@
 /* CampusVault: majors.js */
-/* CampusVault: majors.js */
-// 2. EXPLORE MAJORS
+// 2. EXPLORE MAJORS (Faculty -> Major)
 function renderMajors() {
   const el = document.getElementById('view-majors');
+  const curFac = state.detailFaculty || 'ALL';
+  const curUniv = getUniversity(state.detailUniv || 'bejaia');
   el.innerHTML = `
     <div class="sec-head">
-      <div><h2>Explore Majors</h2><div class="subtle">Step 1: Choose your major → Level → Semester → Module → Courses & Exams</div></div>
+      <div>
+        <h2>Explore Majors</h2>
+        <div class="subtle">Faculty → Major → L1 → S1/S2 → Module</div>
+      </div>
+      <span class="sticker st-blue">L1 Programs</span>
     </div>
-    <input class="input mb-12" id="majorSearchInp" placeholder="Search majors (e.g. ST, Biology, Medicine, Informatique)...">
+    <input class="input mb-10" id="majorSearchInp" placeholder="Search majors (e.g. ST, English, French, Arabic, Law, SEGC, SHS, Biology)...">
+    <div class="pill-row mb-12" id="facFilterRow">
+      <button type="button" class="chip ${curFac === 'ALL' ? 'active' : ''}" data-fac="ALL">All Faculties</button>
+      ${FACULTIES.map(f => `<button type="button" class="chip ${curFac === f.id ? 'active' : ''}" data-fac="${f.id}">${f.icon} ${esc(f.short)}</button>`).join('')}
+    </div>
     <div class="grid-3" id="majorGrid"></div>
   `;
   const draw = () => {
     const q = (document.getElementById('majorSearchInp').value || '').toLowerCase();
-    const hits = Object.values(MAJORS).filter(m => (m.code + ' ' + m.name.en + ' ' + m.name.fr + ' ' + m.desc.en).toLowerCase().includes(q));
-    document.getElementById('majorGrid').innerHTML = hits.map(m => `<button class="card card-click" style="display:flex;flex-direction:column;gap:10px;border-top:6px solid ${m.color};" data-open-major="${m.code}">
-      <div class="flex items-center justify-between"><span style="font-size:26px;">${m.icon}</span><span class="sticker" style="background:${m.color};color:#fff;">${m.code}</span></div>
-      <strong style="font-size:17px;">${esc(m.name[state.lang])}</strong>
-      <p class="muted" style="margin:0;font-size:13px;">${esc(m.desc[state.lang])}</p>
-      <div class="flex items-center gap-6 wrap mt-8">
-        <span class="sticker st-green">L1 Active</span>
-        <span class="sticker st-soft">L2 · L3 Soon</span>
-        <span class="subtle">${m.modules.length} modules</span>
-      </div>
-    </button>`).join('') || `<div class="card-flat muted">No majors match "${esc(q)}".</div>`;
+    const hits = Object.values(MAJORS).filter(m => {
+      if (curFac !== 'ALL' && m.faculty !== curFac) return false;
+      const hay = `${m.code} ${m.name.en} ${m.name.fr} ${m.name.ar || ''} ${m.desc.en} ${getFaculty(m.faculty).name}`.toLowerCase();
+      return hay.includes(q);
+    });
+    document.getElementById('majorGrid').innerHTML = hits.map(m => {
+      const fac = getFaculty(m.faculty);
+      const l1Count = m.modules.filter(x => Number(x.level || 1) === 1).length;
+      return `<button class="card card-click" style="display:flex;flex-direction:column;gap:10px;border-top:6px solid ${m.color};text-align:left;" data-open-major="${m.code}">
+        <div class="flex items-center justify-between"><span style="font-size:26px;">${m.icon}</span><span class="sticker" style="background:${m.color};color:#fff;">${m.code}</span></div>
+        <div class="subtle" style="font-size:11px;font-weight:800;">${fac.icon} ${esc(fac.short)}</div>
+        <strong style="font-size:16px;">${esc(m.name[state.lang] || m.name.en)}</strong>
+        <p class="muted" style="margin:0;font-size:12.5px;line-height:1.45;">${esc(m.desc[state.lang] || m.desc.en)}</p>
+        <div class="flex items-center gap-6 wrap mt-8">
+          <span class="sticker st-green">L1 Available</span>
+          <span class="sticker st-soft">L2 Coming Soon</span>
+          <span class="subtle">${l1Count ? l1Count + ' L1 modules' : 'Awaiting list'}</span>
+          ${m.curriculumVerified === false ? `<span class="sticker st-amber">⏳ Awaiting verification</span>` : ''}
+        </div>
+      </button>`;
+    }).join('') || `<div class="card-flat muted">No majors match "${esc(q)}".</div>`;
     document.querySelectorAll('[data-open-major]').forEach(b => b.addEventListener('click', () => openMajorPage(b.dataset.openMajor)));
   };
+  el.querySelectorAll('[data-fac]').forEach(b => b.addEventListener('click', () => { state.detailFaculty = b.dataset.fac; saveState(); renderMajors(); }));
   document.getElementById('majorSearchInp').addEventListener('input', draw);
   draw();
 }
 
-// 3. DEDICATED MAJOR PAGE
+// 3. DEDICATED MAJOR PAGE (University -> Faculty -> Major -> L1 / L2 -> S1/S2 -> Module)
 function renderMajorDetail() {
   const m = mj(state.detailMajor);
-  const list = m.modules.filter(x => (x.sem === state.sem || x.sem === 0));
+  const fac = getFaculty(m.faculty);
+  const univ = getUniversity(m.univ || 'bejaia');
+  const lvl = Number(state.detailLevel || 1) === 2 ? 2 : 1;
+  const list = lvl === 1 ? m.modules.filter(x => Number(x.level || 1) === 1 && (x.sem === state.sem || x.sem === 0)) : [];
   const el = document.getElementById('view-major-detail');
+
+  let levelContent = '';
+  if (lvl === 2) {
+    levelContent = `
+      <div class="card" style="text-align:center;padding:42px 24px;border-style:dashed;">
+        <div style="font-size:40px;margin-bottom:10px;">⏳</div>
+        <h3 style="margin:0 0 8px;">L2 – Second Year · Coming Soon</h3>
+        <p class="muted" style="max-width:480px;margin:0 auto 16px;font-size:14px;line-height:1.6;">
+          L2 academic resources are coming soon. We are currently preparing the modules for this level.
+        </p>
+        <button type="button" class="btn btn-accent btn-sm" data-dlvl="1">← Back to L1 Modules</button>
+      </div>`;
+  } else {
+    levelContent = `
+      ${m.curriculumVerified === false ? `
+        <div class="card-flat mb-12 flex items-center gap-10" style="border-inline-start:4px solid #D97706;">
+          <span style="font-size:18px;">⏳</span>
+          <div style="font-size:12.5px;line-height:1.45;">
+            <strong>Awaiting official verification</strong> — ${esc(m.curriculumNote || 'We are confirming the exact official L1 module list for this major.')}
+          </div>
+        </div>` : (m.curriculumNote ? `<div class="subtle mb-10" style="font-size:12px;">✓ ${esc(m.curriculumNote)}</div>` : '')}
+      <div class="sec-head">
+        <h3>L1 – Semester ${state.sem} Modules</h3>
+        <div class="pill-row">
+          <button type="button" class="chip ${state.sem === 1 ? 'active' : ''}" data-dsem="1">Semester 1 (S1)</button>
+          <button type="button" class="chip ${state.sem === 2 ? 'active' : ''}" data-dsem="2">Semester 2 (S2)</button>
+        </div>
+      </div>
+      ${list.length ? `<div class="grid-3">
+        ${list.map(mod => {
+          const done = mod.chapters.filter((_, i) => state.checked[`${mod.id}:${i}`]).length;
+          const pct = mod.chapters.length ? Math.round((done / mod.chapters.length) * 100) : 0;
+          return `<button type="button" class="card card-click" style="display:flex;flex-direction:column;gap:8px;border-inline-start:5px solid ${m.color};text-align:left;" data-open-mod="${mod.id}">
+            <div class="flex items-center justify-between"><span class="sticker st-soft">${semLabel(mod.sem)}</span><span class="subtle">Coef ${mod.coef}</span></div>
+            <strong style="font-size:15px;">${esc(mod.name)}</strong>
+            <div class="subtle">${creditText(mod)} · ${mod.td ? 'TD' : 'No TD'}${mod.tp ? ' · TP' : ''}</div>
+            <div class="progress mt-8"><span style="width:${pct}%;"></span></div>
+            <div class="subtle">${pct}% complete</div>
+          </button>`;
+        }).join('')}
+      </div>` : `<div class="card-flat muted" style="text-align:center;padding:28px;">
+        <strong>Module list awaiting verification</strong><br>
+        <span class="subtle">We will publish the official L1 S${state.sem} modules here as soon as they are verified.</span>
+      </div>`}`;
+  }
+
   el.innerHTML = `
-    <div class="crumb"><button data-nav="majors">Explore Majors</button> › <span>${esc(m.code)}</span> › <span>L1</span></div>
+    <div class="crumb">
+      <button data-nav="majors">Majors</button> ›
+      <button data-go-fac="${m.faculty}">${esc(fac.short)}</button> ›
+      <span>${esc(m.code)}</span> ›
+      <span>L${lvl}</span>
+    </div>
     <div class="card mb-12" style="background:${m.color};color:#fff;border-color:#1A1816;">
       <div class="flex items-center justify-between wrap gap-10">
         <div>
-          <div style="font-size:12px;font-weight:850;opacity:.9;">${m.icon} ${esc(m.code)} · ACADEMIC DIRECTORY</div>
-          <h2 style="margin:4px 0;">${esc(m.name[state.lang])}</h2>
-          <p style="margin:0;opacity:.92;font-size:13.5px;">${esc(m.desc[state.lang])}</p>
+          <div style="font-size:12px;font-weight:850;opacity:.92;">${m.icon} ${esc(fac.name)}</div>
+          <h2 style="margin:4px 0;">${esc(m.name[state.lang] || m.name.en)}</h2>
+          <p style="margin:0;opacity:.92;font-size:13.5px;">${esc(m.desc[state.lang] || m.desc.en)}</p>
         </div>
         <div class="flex gap-6 wrap">
-          <span class="sticker st-amber">L1 Active</span>
-          <span class="sticker st-soft" style="opacity:.85;">L2 Soon</span>
-          <span class="sticker st-soft" style="opacity:.85;">L3 Soon</span>
+          <span class="sticker st-green">L1 Available</span>
+          <span class="sticker st-soft" style="opacity:.9;">L2 Coming Soon</span>
         </div>
       </div>
     </div>
 
-    <div class="sec-head">
-      <h3>Select Semester & Module</h3>
-      <div class="pill-row">
-        <button class="chip ${state.sem === 1 ? 'active' : ''}" data-dsem="1">Semester 1 (S1)</button>
-        <button class="chip ${state.sem === 2 ? 'active' : ''}" data-dsem="2">Semester 2 (S2)</button>
-      </div>
+    <div class="pill-row mb-12">
+      <button type="button" class="chip ${lvl === 1 ? 'active' : ''}" data-dlvl="1">L1 – First Year (Available)</button>
+      <button type="button" class="chip ${lvl === 2 ? 'active' : ''}" data-dlvl="2">L2 – Second Year (Coming Soon)</button>
     </div>
 
-    <div class="grid-3">
-      ${list.map(mod => {
-        const done = mod.chapters.filter((_, i) => state.checked[`${mod.id}:${i}`]).length;
-        const pct = Math.round((done / mod.chapters.length) * 100);
-        const examCount = state.resources.filter(r => r.modId === mod.id && r.type === 'EXAM').length;
-        const resCount = state.resources.filter(r => r.modId === mod.id).length;
-        return `<button class="card card-click" style="display:flex;flex-direction:column;gap:9px;" data-open-mod="${mod.id}">
-          <div class="flex items-center justify-between"><span class="sticker st-blue">Coef ${mod.coef}</span><span class="subtle">${creditText(mod)}</span></div>
-          <strong style="font-size:15.5px;">${esc(mod.name)}</strong>
-          <div class="flex gap-6 wrap">${mod.td ? '<span class="sticker st-soft">TD</span>' : ''}${mod.tp ? '<span class="sticker st-soft">TP</span>' : ''}<span class="sticker st-soft">${examCount} Exams · ${resCount} files</span></div>
-          ${(state.majorChosen && m.code === state.major) ? `<div class="progress-wrap"><div class="progress-bar" style="width:${pct}%;background:${m.color};"></div></div>
-          <div class="subtle">${done}/${mod.chapters.length} chapters · Open Courses & Exams →</div>` : `<div class="subtle">Open Modules, Q&amp;A &amp; Exams →</div>`}
-        </button>`;
-      }).join('')}
-    </div>
+    ${levelContent}
   `;
+  el.querySelectorAll('[data-go-fac]').forEach(b => b.addEventListener('click', () => { state.detailFaculty = b.dataset.goFac; saveState(); nav('majors'); }));
+  el.querySelectorAll('[data-dlvl]').forEach(b => b.addEventListener('click', () => { state.detailLevel = Number(b.dataset.dlvl); saveState(); renderMajorDetail(); }));
   el.querySelectorAll('[data-dsem]').forEach(b => b.addEventListener('click', () => { state.sem = Number(b.dataset.dsem); saveState(); renderMajorDetail(); }));
   el.querySelectorAll('[data-open-mod]').forEach(b => b.addEventListener('click', () => openModulePage(b.dataset.openMod, 'courses')));
 }
 
-// 4. DEDICATED MODULE PAGE (Major → Level → Semester → Module → Courses/TD/TP/Exams/Summaries)
+// 4. DEDICATED MODULE PAGE (University -> Faculty -> Major -> L1 -> S1/S2 -> Module)
 const FLASHCARDS = {
   'st-ana1': [
     { q: "Rolle's Theorem: What 3 conditions are required on [a, b]?", a: "1) Continuous on [a,b]  2) Differentiable on (a,b)  3) f(a) = f(b). Then ∃c ∈ (a,b) with f′(c) = 0." },
@@ -103,19 +161,23 @@ let fcState = { modId: '', idx: 0, flipped: false, known: 0, review: 0 };
 
 function renderModuleDetail() {
   const { mod, major } = findMod(state.detailMod);
+  const fac = getFaculty(major.faculty);
+  const univ = getUniversity(major.univ || 'bejaia');
   const tabs = [
-    { id: 'courses', label: 'Courses & Chapters' },
-    { id: 'td', label: 'TD' },
-    ...(mod.tp ? [{ id: 'tp', label: 'TP' }] : []),
-    { id: 'exams', label: 'Exams & Corrections' },
+    { id: 'courses', label: 'Courses (Cours)' },
+    { id: 'td', label: 'TDs' },
+    ...(mod.tp ? [{ id: 'tp', label: 'TPs' }] : []),
+    { id: 'exams', label: 'Previous Exams (EMD)' },
+    { id: 'corrections', label: 'Exam Corrections' },
     { id: 'summaries', label: 'Summaries' },
+    { id: 'pdfs', label: 'PDF Resources' },
+    { id: 'uploads', label: 'Student Uploads' },
     { id: 'flashcards', label: '🃏 Flashcards' },
     { id: 'notes', label: 'My Notes' }
   ];
   const modRes = state.resources.filter(r => r.modId === mod.id);
-  const exams = modRes.filter(r => r.type === 'EXAM' &&
-    (state.examYearFilter === 'All' || String(r.year) === state.examYearFilter) &&
-    (state.examTypeFilter === 'All' || (r.examType || 'Exam') === state.examTypeFilter));
+  const canUp = state.user?.role === 'founder' || state.user?.role === 'admin';
+  const emptyRes = msg => `<div class="card-flat muted" style="text-align:center;padding:24px;">${msg}<br><span class="subtle">Resources will be added here later.</span></div>`;
 
   const el = document.getElementById('view-module-detail');
   let bodyHtml = '';
@@ -130,30 +192,45 @@ function renderModuleDetail() {
           </div>
         </div>
         <div class="stack">
-          <div class="sec-head" style="margin:0;"><h3>Course PDFs</h3>${(state.user?.role === 'founder' || state.user?.role === 'admin') ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload</button>` : ''}</div>
-          ${coursDocs.length ? coursDocs.map(r => vaultRowHtml(r)).join('') : `<div class="card-flat muted">No Course PDFs yet for this module.</div>`}
+          <div class="sec-head" style="margin:0;"><h3>Course PDFs</h3>${canUp ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload</button>` : ''}</div>
+          ${coursDocs.length ? coursDocs.map(r => vaultRowHtml(r)).join('') : emptyRes('No Course PDFs yet for this module.')}
         </div>
       </div>`;
   } else if (state.modTab === 'td' || state.modTab === 'tp' || state.modTab === 'summaries') {
     const typeKey = state.modTab === 'td' ? 'TD' : state.modTab === 'tp' ? 'TP' : 'SUMMARY';
     const items = modRes.filter(r => r.type === typeKey);
-    bodyHtml = `<div class="sec-head"><h3>${typeKey === 'SUMMARY' ? 'Revision Sheets & Summaries' : typeKey + ' Documents'}</h3>${(state.user?.role === 'founder' || state.user?.role === 'admin') ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload ${typeKey}</button>` : ''}</div>
-      <div class="stack">${items.length ? items.map(r => vaultRowHtml(r)).join('') : `<div class="card-flat muted">No ${typeKey} files uploaded yet. Be the first!</div>`}</div>`;
+    const title = typeKey === 'SUMMARY' ? 'Summaries & Revision Sheets' : typeKey + 's';
+    bodyHtml = `<div class="sec-head"><h3>${title}</h3>${canUp ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload ${typeKey}</button>` : ''}</div>
+      <div class="stack">${items.length ? items.map(r => vaultRowHtml(r)).join('') : emptyRes(`No ${title} available yet.`)}</div>`;
   } else if (state.modTab === 'exams') {
+    const exams = modRes.filter(r => r.type === 'EXAM' &&
+      (state.examYearFilter === 'All' || String(r.year) === state.examYearFilter) &&
+      (state.examTypeFilter === 'All' || (r.examType || 'Exam') === state.examTypeFilter));
     bodyHtml = `
       <div class="card mb-12 flex items-center justify-between wrap gap-10">
         <div class="flex items-center gap-8 wrap">
           <select class="select" id="exYearSel" style="width:auto;"><option value="All">All Years</option>${yearOptions()}</select>
           <select class="select" id="exTypeSel" style="width:auto;"><option value="All">All Types</option><option>EMD</option><option>Exam</option><option>Resit</option></select>
         </div>
-        ${(state.user?.role === 'founder' || state.user?.role === 'admin') ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload Exam</button>` : ''}
+        ${canUp ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload Exam</button>` : ''}
       </div>
-      <div class="stack">${exams.length ? exams.map(r => vaultRowHtml(r)).join('') : `<div class="card-flat muted">No exams match these filters yet.</div>`}</div>`;
+      <div class="stack">${exams.length ? exams.map(r => vaultRowHtml(r)).join('') : emptyRes('No previous exams (EMD) uploaded yet.')}</div>`;
+  } else if (state.modTab === 'corrections') {
+    const corr = modRes.filter(r => r.type === 'EXAM' && r.hasCorrection);
+    bodyHtml = `<div class="sec-head"><h3>Exam Corrections</h3>${canUp ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload Correction</button>` : ''}</div>
+      <div class="stack">${corr.length ? corr.map(r => vaultRowHtml(r)).join('') : emptyRes('No exam corrections uploaded yet.')}</div>`;
+  } else if (state.modTab === 'pdfs') {
+    bodyHtml = `<div class="sec-head"><h3>All PDF Resources</h3>${canUp ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Upload PDF</button>` : ''}</div>
+      <div class="stack">${modRes.length ? modRes.map(r => vaultRowHtml(r)).join('') : emptyRes('No PDF resources uploaded yet for this module.')}</div>`;
+  } else if (state.modTab === 'uploads') {
+    const stUps = modRes.filter(r => r.studentUpload || r.uploadedByRole === 'student');
+    bodyHtml = `<div class="sec-head"><h3>Student Uploads</h3>${state.user ? `<button class="btn btn-accent btn-sm" id="modUploadBtn">+ Share Notes</button>` : ''}</div>
+      <div class="stack">${stUps.length ? stUps.map(r => vaultRowHtml(r)).join('') : emptyRes('No student uploads yet for this module.')}</div>`;
   } else if (state.modTab === 'flashcards') {
     const deck = FLASHCARDS[mod.id] || [
       { q: `Core concept #1 in ${mod.name}: what chapter carries the biggest exam weight?`, a: `Focus first on "${mod.chapters[0] || 'Chapter 1'}" and its solved TD exercises.` },
       { q: `Study drill for ${mod.name}: how do you test mastery before the EMD?`, a: `Close the course PDF, solve 2 past exam questions timed, then verify with the correction.` },
-      { q: `Module formula check: Coef & Credits for ${mod.name}?`, a: `Coef ${mod.coef} · ${creditText(mod)} · Semester ${mod.sem}.` }
+      { q: `Module formula check: Coef & Credits for ${mod.name}?`, a: `Coef ${mod.coef} · ${creditText(mod)} · ${semLabel(mod.sem)}.` }
     ];
     if (fcState.modId !== mod.id) fcState = { modId: mod.id, idx: 0, flipped: false, known: 0, review: 0 };
     const done = fcState.idx >= deck.length;
@@ -182,17 +259,25 @@ function renderModuleDetail() {
   }
 
   el.innerHTML = `
-    <div class="crumb"><button data-nav="majors">Explore Majors</button> › <button data-open-major="${major.code}">${major.code}</button> › <span>L1</span> › <span>${semLabel(mod.sem)}</span> › <span>${esc(mod.name)}</span></div>
+    <div class="crumb">
+      <button data-nav="majors">Majors</button> ›
+      <button data-go-fac="${major.faculty}">${esc(fac.short)}</button> ›
+      <button data-open-major="${major.code}">${major.code}</button> ›
+      <span>L1</span> ›
+      <span>${semLabel(mod.sem)}</span> ›
+      <span>${esc(mod.name)}</span>
+    </div>
     <div class="card mb-12 flex items-center justify-between wrap gap-10" style="border-inline-start:6px solid ${major.color};">
       <div>
         <h2 style="margin:0;">${esc(mod.name)}</h2>
-        <div class="flex gap-6 wrap mt-8"><span class="sticker" style="background:${major.color};color:#fff;">${major.code} · ${semLabel(mod.sem)}</span><span class="sticker st-soft">Coef ${mod.coef}</span><span class="sticker st-soft">${creditText(mod)}</span></div>
+        <div class="flex gap-6 wrap mt-8"><span class="sticker" style="background:${major.color};color:#fff;">${major.code} · L1 · ${semLabel(mod.sem)}</span><span class="sticker st-soft">Coef ${mod.coef}</span><span class="sticker st-soft">${creditText(mod)}</span></div>
       </div>
       <button class="btn btn-surface btn-sm" data-nav="calc">Open Calculator</button>
     </div>
-    <div class="pill-row mb-12">${tabs.map(t => `<button class="chip ${state.modTab === t.id ? 'active' : ''}" data-mtab="${t.id}">${t.label}</button>`).join('')}</div>
+    <div class="pill-row mb-12">${tabs.map(t => `<button type="button" class="chip ${state.modTab === t.id ? 'active' : ''}" data-mtab="${t.id}">${t.label}</button>`).join('')}</div>
     ${bodyHtml}
   `;
+  el.querySelectorAll('[data-go-fac]').forEach(b => b.addEventListener('click', () => { state.detailFaculty = b.dataset.goFac; saveState(); nav('majors'); }));
   el.querySelectorAll('[data-open-major]').forEach(b => b.addEventListener('click', () => openMajorPage(b.dataset.openMajor)));
   el.querySelectorAll('[data-mtab]').forEach(b => b.addEventListener('click', () => { state.modTab = b.dataset.mtab; saveState(); renderModuleDetail(); }));
   el.querySelectorAll('[data-ck]').forEach(cb => cb.addEventListener('change', () => { state.checked[cb.dataset.ck] = cb.checked; cb.closest('.check-item').classList.toggle('done', cb.checked); saveState(); }));

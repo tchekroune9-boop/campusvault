@@ -63,7 +63,7 @@ function renderCalc() {
     <div class="sec-head">
       <div>
         <h2>🏆 Leaderboard &amp; XP Shop</h2>
-        <div class="subtle">Hard-earned XP: <strong>+5</strong> daily · <strong>+3</strong> post (max 1/3h) · <strong>+5</strong> Q&amp;A · <strong>+1</strong> like</div>
+        <div class="subtle">Balanced Activity XP (no idle points!): <strong>+5</strong> daily · <strong>+3</strong> post · <strong>+5</strong> Q&amp;A / Study Room · <strong>+1</strong> chat / save / react</div>
       </div>
       <div class="flex items-center gap-8 wrap">
         <span class="sticker" style="background:linear-gradient(135deg,#F59E0B,#D97706);color:#1A1305;font-size:13px;padding:6px 12px;">⚡ ${xp} XP</span>
@@ -149,10 +149,24 @@ function renderCalc() {
   const claimBtn = document.getElementById('btnClaimDailyXp');
   if (claimBtn) claimBtn.addEventListener('click', () => {
     if (claimedToday) return;
-    state.myScore = getXpBalance() + 5;
+    const newBal = getXpBalance() + 5;
+    state.myScore = newBal;
     state.lastDailyXp = todayStr;
     saveState();
-    toast('⚡ +5 Daily XP claimed!');
+    openModal(`<div class="modal-head"><h3>🎉 Daily Reward Claimed!</h3><button class="icon-btn" id="clDx">×</button></div>
+      <div style="text-align:center;padding:18px 10px;">
+        <div style="font-size:48px;line-height:1;">⚡</div>
+        <div style="font-size:32px;font-weight:900;color:#D97706;margin:8px 0 4px;">+5 Daily XP</div>
+        <p class="muted" style="margin:0 0 14px;">New balance: <strong>${newBal} XP</strong> · Streak: <strong>🔥 ${state.streak || 1} day(s)</strong></p>
+        <div class="card-flat subtle" style="font-size:12px;margin-bottom:14px;text-align:left;">
+          <strong>Climb the Leaderboard by being active (not idle!):</strong><br>
+          • Post on Feed: <strong>+3 XP</strong> · Q&amp;A answer: <strong>+5 XP</strong><br>
+          • Study Room / Whiteboard: <strong>+5 XP</strong> · Chat / React / Save PDF: <strong>+1 XP</strong>
+        </div>
+        <button type="button" class="btn btn-accent" id="okDx" style="width:100%;">Awesome, Let's Go! →</button>
+      </div>`);
+    document.getElementById('clDx').addEventListener('click', closeModal);
+    document.getElementById('okDx').addEventListener('click', closeModal);
     renderCalc();
   });
 
@@ -180,4 +194,23 @@ function renderCalc() {
     toast(`🛍️ Redeemed ${it.name}!${it.unlimited ? ' (×' + state.shopCounts[it.id] + ')' : ''}`);
     renderCalc();
   }));
+}
+
+
+// Balanced Activity XP (real actions only, capped daily per category so active users can overtake #1)
+function cvAwardActivityXp(kind, amount, label) {
+  if (!state.user?.name) return;
+  const today = new Date().toISOString().slice(0, 10);
+  if (!state.xpDailyLog || state.xpDailyLog.date !== today) {
+    state.xpDailyLog = { date: today, chat: 0, react: 0, save: 0, repost: 0, study: 0, post: 0 };
+  }
+  const caps = { chat: 10, react: 10, save: 8, repost: 6, study: 15, post: 15 };
+  const cap = caps[kind] || 10;
+  const used = Number(state.xpDailyLog[kind] || 0);
+  if (used >= cap) return;
+  const add = Math.min(Number(amount) || 1, cap - used);
+  state.xpDailyLog[kind] = used + add;
+  state.myScore = (Number(state.myScore) || 0) + add;
+  saveState();
+  if (label && typeof toast === 'function') toast(`⚡ +${add} XP · ${label}`);
 }

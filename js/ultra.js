@@ -128,9 +128,17 @@
     tOv.style.display = 'block';
     drawTour();
   }
+  function syncTourPill() {
+    var pill = document.getElementById('btnTutorialPill');
+    if (!pill) return;
+    var done = Boolean((LS.get('cvultra_tour', null) || {}).done || (typeof state !== 'undefined' && state && state.tutorialCompleted));
+    pill.style.display = done ? 'none' : 'inline-flex';
+  }
   function stopTour(done) {
     if (tOv) tOv.style.display = 'none';
     LS.set('cvultra_tour', { done: true, at: Date.now() });
+    try { if (typeof state !== 'undefined' && state) { state.tutorialCompleted = true; saveState(); } } catch (e) {}
+    syncTourPill();
     if (done) APP.toast('🎉 Tour complete! +10 XP for learning the campus');
     try { if (typeof addXP === 'function') addXP(10); } catch (e) {}
   }
@@ -319,7 +327,7 @@
     var gm = null; try { gm = state.siteSocials && state.siteSocials.gmail; } catch (e) {}
     el.innerHTML =
       '<div class="cv-team-hero"><h2 style="margin:0 0 6px;">🤝 The Team & Sponsors</h2>' +
-      '<div style="font-size:13.5px;color:var(--muted);max-width:640px;line-height:1.55;">CampusVault started as one student&#39;s idea: every L1 student deserves their courses, exams and community in one place. Today it is built and run by a volunteer team across 5 majors — and powered by sponsors who keep the servers free for everyone.</div></div>' +
+      '<div style="font-size:13.5px;color:var(--muted);max-width:640px;line-height:1.55;">CampusVault is 100% <strong>student-to-student</strong> — built to make studying engaging, organized, and accessible for <strong>free</strong>. Optional sponsor support only helps us keep servers running and add new tools and resources.</div></div>' +
       '<div class="cv-pal-head">Leadership</div>' +
       '<div class="cv-team-grid">' + TEAM.map(function (m) {
         return '<div class="cv-member' + (m.lead ? ' leader' : '') + '"><div class="cv-m-av" style="background:' + m.c + ';">' + m.e + '</div>' +
@@ -335,6 +343,22 @@
       '<div class="card"><div class="subtle" style="margin-bottom:8px;">Open roles right now:</div>' +
       '<div class="flex gap-6 wrap">' + OPEN_ROLES.map(function (r) { return '<span class="sticker st-soft">' + escX(r) + '</span>'; }).join('') + '</div>' +
       '<button class="btn btn-accent mt-12" id="cvJoinBtn">🤝 Apply to join</button></div>' +
+      '<div class="cv-pal-head" style="margin-top:16px;">⭐ Rate CampusVault &amp; Leave a Review</div>' +
+      '<div class="card">' +
+        (function () {
+          var revs = Array.isArray(state.siteReviews) ? state.siteReviews : [];
+          var avg = revs.length ? (revs.reduce(function (s, r) { return s + Number(r.stars || 0); }, 0) / revs.length).toFixed(1) : '—';
+          return '<div class="flex items-center justify-between wrap gap-8 mb-8"><strong>Community Rating: ' + avg + ' / 5 (' + revs.length + ' review' + (revs.length === 1 ? '' : 's') + ')</strong><span class="subtle">Positive or negative — we read every message.</span></div>' +
+            '<form id="cvRevForm" class="stack" style="gap:8px;">' +
+              '<div class="flex items-center gap-6" id="cvStarRow">' + [1,2,3,4,5].map(function (n) { return '<button type="button" class="btn btn-surface btn-sm" data-cv-star="' + n + '">⭐ ' + n + '</button>'; }).join('') + '</div>' +
+              '<textarea class="textarea" id="cvRevMsg" required placeholder="Share what you love or what we should fix..."></textarea>' +
+              '<button type="submit" class="btn btn-accent btn-sm" style="width:fit-content;">Submit Review</button>' +
+            '</form>' +
+            '<div class="stack mt-12" style="gap:8px;">' + (revs.slice(0, 6).map(function (r) {
+              return '<div class="card-flat" style="padding:10px;"><div class="flex items-center justify-between"><strong>' + escX(r.author || 'Student') + '</strong><span class="sticker st-amber">' + '⭐'.repeat(Math.max(1, Math.min(5, Number(r.stars || 5)))) + '</span></div><div style="font-size:13px;margin-top:4px;">' + escX(r.text || '') + '</div></div>';
+            }).join('') || '<div class="subtle">Be the first student to leave a review!</div>') + '</div>';
+        })() +
+      '</div>' +
       '<div class="subtle mt-12" style="text-align:center;">Contact: ' + escX(gm || 'moderator@campusvault.app') + ' · Made with ❤️ by students, for students</div>';
     el.querySelectorAll('[data-cvspon]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -346,6 +370,26 @@
     });
     var jb = el.querySelector('#cvJoinBtn');
     if (jb) jb.addEventListener('click', openJoinModal);
+    var pickedStars = 5;
+    el.querySelectorAll('[data-cv-star]').forEach(function (sb) {
+      sb.addEventListener('click', function () {
+        pickedStars = Number(sb.getAttribute('data-cv-star')) || 5;
+        el.querySelectorAll('[data-cv-star]').forEach(function (x) {
+          x.classList.toggle('btn-accent', Number(x.getAttribute('data-cv-star')) <= pickedStars);
+          x.classList.toggle('btn-surface', Number(x.getAttribute('data-cv-star')) > pickedStars);
+        });
+      });
+    });
+    var rf = el.querySelector('#cvRevForm');
+    if (rf) rf.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var txt = (el.querySelector('#cvRevMsg').value || '').trim();
+      if (!txt) return;
+      if (!Array.isArray(state.siteReviews)) state.siteReviews = [];
+      state.siteReviews.unshift({ author: (state.user && state.user.name) || 'Student', stars: pickedStars, text: txt, time: new Date().toLocaleDateString() });
+      saveState(); renderTeam();
+      if (typeof toast === 'function') toast('Thank you for rating CampusVault!', 'success');
+    });
   }
 
   /* ---------- nav: add Team entry + inject buttons ---------- */
@@ -405,13 +449,12 @@
         saveState();
       }
     } catch (e) {}
-    /* auto-run tour on first visit */
-    if (!LS.get('cvultra_tour', null)) {
-      var wait = setInterval(function () {
-        var m = document.getElementById('modalBackdrop');
-        if (m && getComputedStyle(m).display !== 'none') return;
-        clearInterval(wait); startTour();
-      }, 1500);
+    /* never auto-popup tour; show topbar button until finished */
+    syncTourPill();
+    var tPill = document.getElementById('btnTutorialPill');
+    if (tPill && !tPill.__cvBound) {
+      tPill.__cvBound = 1;
+      tPill.addEventListener('click', startTour);
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot2);

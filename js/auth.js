@@ -134,24 +134,53 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
 
     <form id="authF" class="stack" style="gap:10px;">
       ${isUp ? `
-        <div class="grid-2" style="gap:8px;">
-          <input class="input" id="auName" required placeholder="Display name">
-          <input class="input" id="auHandle" required placeholder="@username">
+        <div class="cv-stepper" id="auStepper" aria-label="Registration steps">
+          <div class="cv-step active" data-step-ind="1"><span class="cv-step-dot">1</span><span class="cv-step-lbl">Account</span></div>
+          <div class="cv-step-line"></div>
+          <div class="cv-step" data-step-ind="2"><span class="cv-step-dot">2</span><span class="cv-step-lbl">Profile</span></div>
+          <div class="cv-step-line"></div>
+          <div class="cv-step" data-step-ind="3"><span class="cv-step-dot">3</span><span class="cv-step-lbl">Review</span></div>
         </div>
-        <div class="grid-2" style="gap:8px;">
-          <input class="input" id="auDob" type="date" required min="${minDob}" max="${maxDob}" title="Date of Birth (age 15–100)">
-          <select class="select" id="auMajor">
-            <option value="">Major (later)</option>
-            ${Object.values(MAJORS).map(m => `<option value="${m.code}">${m.code}</option>`).join('')}
-          </select>
-        </div>
-      ` : ''}
-      <input class="input" id="auEmail" type="${isUp ? 'email' : 'text'}" required placeholder="${isUp ? 'Email address' : 'Email or @username'}">
-      <input class="input" id="auPass" type="password" required placeholder="Password">
+        <div class="cv-step-err subtle" id="auStepErr" role="alert" style="display:none;color:#DC2626;font-weight:800;font-size:12px;"></div>
 
-      <button class="btn btn-accent" type="submit" style="width:100%;padding:11px;font-size:14px;font-weight:900;">
-        ${isUp ? 'Create Account →' : 'Sign In →'}
-      </button>
+        <div class="cv-step-pane active" data-step-pane="1">
+          <div class="stack" style="gap:8px;">
+            <input class="input" id="auName" required placeholder="Display name">
+            <input class="input" id="auHandle" required placeholder="@username">
+            <input class="input" id="auEmail" type="email" required placeholder="Email address">
+            <input class="input" id="auPass" type="password" required placeholder="Password (min 6 chars)">
+          </div>
+          <button type="button" class="btn btn-accent mt-12" id="auNext1" style="width:100%;padding:10px;font-weight:900;">Next: Profile →</button>
+        </div>
+
+        <div class="cv-step-pane" data-step-pane="2">
+          <div class="stack" style="gap:8px;">
+            <label class="subtle" style="font-size:12px;font-weight:800;">Date of Birth (age 15–100)</label>
+            <input class="input" id="auDob" type="date" required min="${minDob}" max="${maxDob}" title="Date of Birth (age 15–100)">
+            <label class="subtle mt-4" style="font-size:12px;font-weight:800;">L1 Major</label>
+            <select class="select" id="auMajor">
+              <option value="">Choose later</option>
+              ${Object.values(MAJORS).map(m => `<option value="${m.code}">${m.code} — ${esc(m.short || m.code)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="flex gap-8 mt-12">
+            <button type="button" class="btn btn-surface" id="auBack2" style="flex:1;">← Back</button>
+            <button type="button" class="btn btn-accent" id="auNext2" style="flex:2;font-weight:900;">Next: Review →</button>
+          </div>
+        </div>
+
+        <div class="cv-step-pane" data-step-pane="3">
+          <div class="card-flat" id="auReviewBox" style="background:var(--soft);font-size:13px;line-height:1.5;"></div>
+          <div class="flex gap-8 mt-12">
+            <button type="button" class="btn btn-surface" id="auBack3" style="flex:1;">← Back</button>
+            <button class="btn btn-accent" type="submit" style="flex:2;padding:11px;font-size:14px;font-weight:900;">Create Account ✓</button>
+          </div>
+        </div>
+      ` : `
+        <input class="input" id="auEmail" type="text" required placeholder="Email or @username">
+        <input class="input" id="auPass" type="password" required placeholder="Password">
+        <button class="btn btn-accent" type="submit" style="width:100%;padding:11px;font-size:14px;font-weight:900;">Sign In →</button>
+      `}
     </form>
 
     <div style="text-align:center;margin-top:10px;">
@@ -162,6 +191,52 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
   document.getElementById('auGuestBtn').addEventListener('click', closeModal);
   document.getElementById('auTabIn').addEventListener('click', () => openAuthModal(cb, 'signin', locked));
   document.getElementById('auTabUp').addEventListener('click', () => openAuthModal(cb, 'signup', locked));
+  if (isUp) {
+    let curStep = 1;
+    const errEl = document.getElementById('auStepErr');
+    const showErr = msg => { if (!errEl) return; errEl.textContent = msg || ''; errEl.style.display = msg ? 'block' : 'none'; };
+    const goStep = n => {
+      curStep = n;
+      showErr('');
+      document.querySelectorAll('#auStepper .cv-step').forEach(s => {
+        const sn = Number(s.dataset.stepInd);
+        s.classList.toggle('active', sn === n);
+        s.classList.toggle('done', sn < n);
+        const dot = s.querySelector('.cv-step-dot');
+        if (dot) dot.textContent = sn < n ? '✓' : String(sn);
+      });
+      document.querySelectorAll('[data-step-pane]').forEach(p => {
+        p.classList.toggle('active', Number(p.dataset.stepPane) === n);
+      });
+      if (n === 3) {
+        const nm = document.getElementById('auName')?.value.trim() || '—';
+        const hd = '@' + (document.getElementById('auHandle')?.value.trim().replace(/^@+/, '') || '—');
+        const em = document.getElementById('auEmail')?.value.trim() || '—';
+        const db = document.getElementById('auDob')?.value || '—';
+        const mjVal = document.getElementById('auMajor')?.value || 'Choose later';
+        const box = document.getElementById('auReviewBox');
+        if (box) box.innerHTML = `<strong>Ready to join CampusVault?</strong><div class="mt-4">Name: <strong>${esc(nm)}</strong> (${esc(hd)})</div><div>Email: <strong>${esc(em)}</strong></div><div>Birth date: <strong>${esc(db)}</strong> · Major: <strong>${esc(mjVal)}</strong></div>`;
+      }
+    };
+    document.getElementById('auNext1')?.addEventListener('click', () => {
+      const nm = document.getElementById('auName')?.value.trim();
+      const hd = (document.getElementById('auHandle')?.value || '').trim().replace(/^@+/, '');
+      const em = document.getElementById('auEmail')?.value.trim();
+      const pw = document.getElementById('auPass')?.value || '';
+      if (!nm) return showErr('Please enter your display name.');
+      if (hd.length < 3) return showErr('Username must be at least 3 characters.');
+      if (!em || !em.includes('@')) return showErr('Please enter a valid email address.');
+      if (pw.length < 6) return showErr('Password must be at least 6 characters.');
+      goStep(2);
+    });
+    document.getElementById('auBack2')?.addEventListener('click', () => goStep(1));
+    document.getElementById('auNext2')?.addEventListener('click', () => {
+      const dobVal = (document.getElementById('auDob')?.value || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dobVal)) return showErr('Please pick your date of birth.');
+      goStep(3);
+    });
+    document.getElementById('auBack3')?.addEventListener('click', () => goStep(2));
+  }
   document.getElementById('authF').addEventListener('submit', async e => {
     e.preventDefault();
     const rawLogin = document.getElementById('auEmail').value.trim();
@@ -172,6 +247,11 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
     const name = (nmEl && nmEl.value.trim()) || rawLogin.split('@')[0];
     const pickedMaj = document.getElementById('auMajor')?.value || '';
     let email = rawLogin;
+    if (tab === 'signin' && window.__cvLockUntil && Date.now() < window.__cvLockUntil) {
+      const waitS = Math.ceil((window.__cvLockUntil - Date.now()) / 1000);
+      toast(`Please wait ${waitS}s before trying to sign in again.`, 'warning');
+      return;
+    }
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Connecting...'; }
     try {
@@ -224,7 +304,17 @@ function openAuthModal(cb, tab = 'signin', locked = false) {
       }
       closeModal(); renderAll(); if (cb) cb();
     } catch (err) {
-      toast(err?.message || 'Could not sign in — check your email and password.');
+      if (tab === 'signin') {
+        window.__cvFailCount = (window.__cvFailCount || 0) + 1;
+        if (window.__cvFailCount >= 5) {
+          window.__cvLockUntil = Date.now() + 30000;
+          toast('Too many failed attempts. Please wait 30 seconds before trying again.', 'error');
+        } else {
+          toast('Invalid email or password. Please try again.', 'error');
+        }
+      } else {
+        toast(err?.message || 'Could not create account — please check your details.', 'error');
+      }
       if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = isUp ? 'Create Account →' : 'Sign In →'; }
     }
   });

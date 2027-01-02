@@ -10,7 +10,7 @@ function renderNav() {
   const ICONS = {
     home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
     majors: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z',
-    vault: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z',
+    vault: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0-2v2m0 6v2m3-5h2m-10 0h2',
     calc: 'M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22m7-7.34V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2z',
     study: 'M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 5v5l3 2',
     feed: 'M13 2 3 14h9l-1 8 10-12h-9l1-8z',
@@ -54,9 +54,14 @@ function renderNav() {
     { id: 'messages', label: t('messages') },
     { id: 'profile', label: t('profile') }
   ];
-  document.getElementById('mobileNav').innerHTML = mob.map(it =>
-    `<button class="${state.view === it.id || (it.id === 'majors' && (state.view === 'major-detail' || state.view === 'module-detail')) || (it.id === 'feed' && state.view === 'qa') || (it.id === 'messages' && state.view === 'communities') ? 'active' : ''}" data-nav="${it.id}">${ico(ICONS[it.id])}<span>${it.label}</span></button>`
-  ).join('');
+  const inMore = ['vault', 'calc', 'study', 'collections', 'qa', 'communities', 'support', 'team', 'settings'].includes(state.view);
+  document.getElementById('mobileNav').innerHTML = mob.map(it => {
+    const isAct = state.view === it.id || (it.id === 'majors' && (state.view === 'major-detail' || state.view === 'module-detail'));
+    const bCount = it.id === 'messages' ? unreadDm : 0;
+    return `<button type="button" class="cv-tab-btn ${isAct ? 'active' : ''}" ${isAct ? 'aria-current="page"' : ''} data-nav="${it.id}"><span class="cv-tab-ico-wrap">${ico(ICONS[it.id])}${bCount ? `<span class="cv-tab-badge">${bCount > 9 ? '9+' : bCount}</span>` : ''}</span><span>${it.label}</span></button>`;
+  }).join('') + `<button type="button" id="btnMobMore" class="cv-tab-btn ${inMore ? 'active' : ''}" ${inMore ? 'aria-current="page"' : ''}><span class="cv-tab-ico-wrap">${ico('M4 6h16M4 12h16M4 18h16')}${unreadNf ? `<span class="cv-tab-badge">${unreadNf > 9 ? '9+' : unreadNf}</span>` : ''}</span><span>More</span></button>`;
+  const _mm = document.getElementById('btnMobMore');
+  if (_mm) _mm.addEventListener('click', openMobileMoreSheet);
 
   const slot = document.getElementById('sideAuthSlot');
   slot.innerHTML = state.user
@@ -86,4 +91,38 @@ function getProgress(code = state.major) {
   let total = 0, done = 0;
   mj(code).modules.forEach(m => m.chapters.forEach((_, i) => { total++; if (state.checked[`${m.id}:${i}`]) done++; }));
   return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
+function openMobileMoreSheet() {
+  const items = [
+    { id: 'vault', icon: '🔐', title: 'Vault (PDFs)', sub: 'L1 documents & exams' },
+    { id: 'collections', icon: '🧠', title: 'Personal Space', sub: 'Notes, Mind Map & Reminders' },
+    { id: 'study', icon: '👥', title: 'Study Space', sub: 'Co-watch & Whiteboard' },
+    { id: 'calc', icon: '🧮', title: 'LMD Calc & XP', sub: 'GPA, Daily XP & Shop' },
+    { id: 'qa', icon: '❓', title: 'Academic Q&A', sub: 'Ask classmates' },
+    { id: 'communities', icon: '🏛', title: 'Communities', sub: 'Study groups' },
+    { id: 'support', icon: '🛟', title: 'Support', sub: 'Tickets & help' },
+    { id: 'team', icon: '🤝', title: 'Team & Sponsors', sub: 'Contributors' },
+    { id: 'settings', icon: '⚙️', title: 'Settings', sub: 'Theme, language & account' }
+  ];
+  const html = `
+    <div class="cv-sheet-title-row">
+      <div><strong style="font-size:16px;">✨ All Campus Tools</strong><div class="subtle" style="font-size:12px;">Every desktop feature, one tap away.</div></div>
+      <button type="button" class="icon-btn" id="clMobMore" aria-label="Close">×</button>
+    </div>
+    <div class="grid-2" style="gap:8px;padding-bottom:8px;">
+      ${items.map(it => `<button type="button" class="card card-click" data-mobnav="${it.id}" style="padding:11px;text-align:left;display:flex;align-items:center;gap:9px;">
+        <span style="font-size:20px;">${it.icon}</span>
+        <span style="min-width:0;"><strong style="display:block;font-size:13px;">${it.title}</strong><span class="subtle" style="font-size:11px;">${it.sub}</span></span>
+      </button>`).join('')}
+    </div>`;
+  const bind = root => {
+    root.querySelector('#clMobMore')?.addEventListener('click', () => typeof cvCloseSheet === 'function' ? cvCloseSheet() : closeModal());
+    root.querySelectorAll('[data-mobnav]').forEach(b => b.addEventListener('click', () => {
+      if (typeof cvCloseSheet === 'function') cvCloseSheet(); else closeModal();
+      nav(b.dataset.mobnav);
+    }));
+  };
+  if (typeof cvOpenSheet === 'function') cvOpenSheet(html, bind);
+  else { openModal(html); bind(document.getElementById('modalContent')); }
 }

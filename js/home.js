@@ -62,6 +62,58 @@ function renderHome() {
       <button class="qt-tile card-click" style="background:var(--amber-soft);" data-nav="vault"><span class="qt-icon" style="background:#D97706;">📁</span><div><div style="font-weight:850;">Resource Vault</div><div class="subtle">Exams, TDs &amp; PDFs</div></div></button>
     </div>
 
+    <div class="cv-carousel-wrap mb-12">
+      <div class="flex items-center justify-between mb-8">
+        <strong style="font-size:14.5px;">✨ Featured L1 Majors</strong>
+        <div class="flex items-center gap-6">
+          <button type="button" class="icon-btn cv-car-prev" aria-label="Previous major">‹</button>
+          <button type="button" class="icon-btn cv-car-next" aria-label="Next major">›</button>
+        </div>
+      </div>
+      <div class="cv-carousel-track">
+        ${Object.values(MAJORS).map(x => `<button type="button" class="cv-car-card card card-click" data-open-major="${esc(x.code)}" style="border-top:3px solid ${x.color};text-align:left;">
+          <div class="flex items-center justify-between gap-6">
+            <span class="sticker st-soft" style="color:${x.color};font-weight:900;">${esc(x.short || x.code)}</span>
+            <span class="subtle" style="font-size:10.5px;">L1</span>
+          </div>
+          <div style="font-weight:850;font-size:13.5px;margin-top:8px;line-height:1.25;">${esc(x.name[state.lang] || x.name.en)}</div>
+          <div class="subtle mt-4" style="font-size:11.5px;">${(x.modules || []).length ? (x.modules.length + ' modules') : 'Awaiting list'}</div>
+        </button>`).join('')}
+      </div>
+      <div class="cv-carousel-dots"></div>
+    </div>
+
+    ${resList.length ? `<div class="cv-carousel-wrap mb-12">
+      <div class="flex items-center justify-between mb-8">
+        <strong style="font-size:14.5px;">📄 Recent Exams &amp; PDFs</strong>
+        <div class="flex items-center gap-6">
+          <button type="button" class="icon-btn cv-car-prev" aria-label="Previous resource">‹</button>
+          <button type="button" class="icon-btn cv-car-next" aria-label="Next resource">›</button>
+        </div>
+      </div>
+      <div class="cv-carousel-track">
+        ${resList.map(r => `<button type="button" class="cv-car-card card card-click" data-prev-res="${r.id}" style="text-align:left;">
+          <span class="sticker st-blue" style="font-size:10px;">${esc(r.type || 'PDF')}</span>
+          <div style="font-weight:850;font-size:13px;margin-top:8px;line-height:1.25;">${esc(r.title)}</div>
+          <div class="subtle mt-4" style="font-size:11px;">${esc(r.major || 'L1')} · Tap to preview</div>
+        </button>`).join('')}
+      </div>
+      <div class="cv-carousel-dots"></div>
+    </div>` : ''}
+
+    <div class="card mb-12" id="cvWhatsNewCard" style="border-inline-start:5px solid var(--accent);">
+      <div class="flex items-center justify-between gap-8 wrap mb-8">
+        <strong style="font-size:14.5px;">🚀 What’s New in CampusVault</strong>
+        <span class="sticker st-blue" style="font-size:10.5px;">Latest Update</span>
+      </div>
+      <div class="stack" style="gap:5px;font-size:12.5px;line-height:1.45;">
+        <div>• <strong>9 Mobile &amp; PC UI Patterns</strong> — Tab Bar badges, Bottom Sheets, Swipe Actions, Pull-to-Refresh, Carousels, Skeletons, smart Toasts, 3-Step Sign Up &amp; Speed Dial (+).</div>
+        <div>• <strong>Comment GIFs &amp; Custom Stickers</strong> — Search &amp; post GIFs in comments, upload reusable stickers in Profile, and send them inside DMs.</div>
+        <div>• <strong>5 New Full-Style Themes</strong> — Signal, Aero, Frontier, Soft Cyber &amp; Nostalgia — preview them anytime in Profile → Themes.</div>
+        <div>• <strong>Safety &amp; Focus</strong> — Deep 50/10 &amp; 90/15 timers fixed, DM profanity filter, PDF security check (24h review), Support Tickets, &amp; Do Not Disturb mode.</div>
+      </div>
+    </div>
+
     <div class="card mb-12" id="homeUniCalCard">
       ${(() => {
         if (!Array.isArray(state.uniCalendar)) state.uniCalendar = [];

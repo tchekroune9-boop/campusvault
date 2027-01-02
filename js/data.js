@@ -21,7 +21,7 @@ const DEFAULT_NOTIFS = [];
 
 const DEFAULT_STATE = {
   lang: 'en', theme: 'light', view: 'home', major: 'ST', majorChosen: false, founderUpdates: [], detailMajor: 'ST', detailMod: 'st-ana1',
-  modTab: 'courses', sem: 1, examYearFilter: 'All', examTypeFilter: 'All', vaultType: 'ALL',
+  modTab: 'courses', sem: 1, examYearFilter: 'All', examTypeFilter: 'All', vaultType: 'ALL', vaultLevel: 'ALL', vaultQuery: '', detailLevel: 1, detailUniv: 'bejaia', detailFaculty: 'ALL', tutorialCompleted: false,
   feedTab: 'for_you', qaFilter: 'all', commTab: 'all', activeComm: null,
   dmTab: 'chats', activeDm: null, notifTab: 'all', settingsTab: 'account', profileTab: 'posts',
   user: null,
@@ -44,7 +44,11 @@ const DEFAULT_STATE = {
   tickets: [],
   viewProfileAsGuest: false,
   checked: {},
-  notes: {}, savedRes: [], savedPosts: [], following: [],
+  notes: {}, savedRes: [], savedPosts: [],
+  customStickers: [],
+  dndMode: false,
+  pdfStrikes: 0,
+  siteReviews: [], following: [],
   collections: [{ id: 'col1', name: 'Exam Prep', privacy: 'Private', items: [] }],
   grades: {},
   resources: DEFAULT_RESOURCES, posts: DEFAULT_POSTS, qa: DEFAULT_QA, communities: DEFAULT_COMMUNITIES, stories: DEFAULT_STORIES,
